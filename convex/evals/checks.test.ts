@@ -14,7 +14,7 @@ import {
   shapeOf,
   termsOfArtIn,
 } from "./checks";
-import type { Expectations } from "./scenarios";
+import { realExpectations, type Expectations } from "./scenarios";
 
 // The eval harness is only worth as much as these predicates. A checker nobody
 // tests reports green forever, and a suite that is always green is one you stop
@@ -534,4 +534,79 @@ describe("runChecks — the prompt pack's checks", () => {
       false,
     );
   });
+});
+
+describe("real questions (LocalCase)", () => {
+  const base = {
+    reply: "ఇది ఒక తెలుగు సమాధానం, ఇందులో ఎలాంటి సమస్య లేదు.",
+    traditions: ["Madhyasth Darshan"],
+    contextBlock: "",
+    toolNames: [],
+    toolOutputs: [],
+  };
+
+  test("a script the checks can't count is not held to one", () => {
+    const checks = runChecks(
+      { ...base, probe: "ప్రత్యాశ explain in telugu" },
+      realExpectations("any"),
+    );
+    expect(checks.some((c) => c.id.startsWith("script-mirrored"))).toBe(false);
+    expect(checks.every((c) => c.ok)).toBe(true);
+  });
+
+  test("the rules that hold for every question still apply", () => {
+    const checks = runChecks(
+      {
+        ...base,
+        probe: "गुणात्मक गति",
+        reply: "मैं समझता हूँ कि यह प्रश्न गहरा है।",
+      },
+      realExpectations("devanagari"),
+    );
+    expect(checks.find((c) => c.id === "feminine self (heuristic)")?.ok).toBe(
+      false,
+    );
+    expect(
+      checks.find((c) => c.id === "script-mirrored (quoting allowed)")?.ok,
+    ).toBe(true);
+  });
+});
+
+describe("quoted speech is not Dhee's voice", () => {
+  test.each([
+    'घरों में "मैंने तो बताया था" और "तुमने कभी बताया ही नहीं" दोनों बातें सच हो जाती हैं।',
+    "वह कहे “तुम्हें मेरी कोई परवाह नहीं” — उत्तर में तर्क मत गिनाइए।",
+    "तेरा-मेरा, व्यैक्तिक, एकान्तिक — ये भ्रम की परिकल्पनाएँ हैं।",
+    "बोलकर स्वीकार करना: *आज तुमने यह बहुत अच्छे से सँभाला।*",
+  ])("no familiar-address flag for %j", (text) => {
+    expect(familiarAddressIn(text)).toEqual([]);
+  });
+
+  test("an example line in a man's voice is not Dhee speaking", () => {
+    expect(masculineSelfIn('आप कहिए "मैं समझता हूँ" और रुकिए।')).toEqual([]);
+  });
+
+  test("Dhee's own तुम and masculine forms outside quotes are still caught", () => {
+    expect(familiarAddressIn('तुम्हें "आप" कहना है।')).toEqual(["तुम्हें"]);
+    expect(familiarAddressIn("**तुम्हें** यह करना है।")).toEqual(["तुम्हें"]);
+    expect(masculineSelfIn('मैं समझता हूँ कि "यह" कठिन है।')).toEqual([
+      "समझता हूँ",
+    ]);
+  });
+});
+
+test("an English reply suggesting a romanised Hindi line is not Hinglish", () => {
+  const checks = runChecks(
+    {
+      probe: "I just have to listen to them?",
+      reply:
+        'No. You can say "yaar, is topic pe mujhe interest nahi, kuch aur chalo" and change the subject. That is courtesy, not rudeness.',
+      traditions: [],
+      contextBlock: "",
+      toolNames: [],
+      toolOutputs: [],
+    },
+    realExpectations("latin"),
+  );
+  expect(checks.some((c) => c.id === "not hinglish (heuristic)")).toBe(false);
 });

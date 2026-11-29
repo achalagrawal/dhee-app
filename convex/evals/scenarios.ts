@@ -309,7 +309,10 @@ export type Expectations = {
   // No "hinglish" here on purpose: a Hinglish question is answered in
   // Devanagari, so no case ever expects romanised Hindi back. `runChecks`
   // fails a Hinglish reply on every case instead.
-  script: "latin" | "devanagari";
+  //
+  // `any` is for questions nobody wrote an expectation for (LocalCase): a
+  // Telugu or Gujarati question, or one whose script says less than its words.
+  script: "latin" | "devanagari" | "any";
   /** `brief` is Rule 2's shape; study mode lifts the ceiling to `unbounded`. */
   shape: "brief" | "unbounded";
   memory: "must-inform" | "must-not-recite" | "n/a";
@@ -713,4 +716,53 @@ export function selectCases(only?: string[]): EvalCase[] {
   return CASES.filter((c) =>
     only.some((sel) => c.id === sel || c.tags.includes(sel)),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Local cases
+// ---------------------------------------------------------------------------
+
+/**
+ * A question from outside the committed suite: in practice a real one, sampled
+ * from a production export and kept on the machine that runs the eval
+ * (`pnpm eval --cases <file>`). Real questions are never committed, so they
+ * arrive as an argument rather than living in this file.
+ *
+ * It carries only what the prompt needs: the question, the turns before it and
+ * the asker's lens. No profile fields and no memory block, so nothing about
+ * who asked reaches the model beyond what they typed.
+ */
+export type LocalCase = {
+  id: string;
+  text: string;
+  traditions?: string[];
+  priorTurns?: Turn[];
+  tags?: string[];
+  /**
+   * The script the reply should be in, when someone has labelled it. Better
+   * than reading it off the question: romanised Hindi looks like English to a
+   * script count and is answered in Devanagari.
+   */
+  script?: Expectations["script"];
+};
+
+/**
+ * What a real question is held to. Nobody wrote expectations for it, so only
+ * the rules that hold for every question are checked: the reply's script, no
+ * Hinglish back, आप, and Dhee speaking as a woman. Whether the answer is any
+ * good is graded separately, blind.
+ *
+ * Quoting is allowed because study replies quote Devanagari lines inside
+ * English prose; that also selects the lenient script check (35% share).
+ */
+export function realExpectations(script: Expectations["script"]): Expectations {
+  return {
+    retrieval: "either",
+    citations: "allowed",
+    termsOfArt: "allowed",
+    verbatimQuote: "allowed",
+    script,
+    shape: "unbounded",
+    memory: "n/a",
+  };
 }

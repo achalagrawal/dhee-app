@@ -1,7 +1,12 @@
 import type { ProviderMetadata } from "ai";
 import { v } from "convex/values";
 import { internalAction, type ActionCtx } from "../_generated/server";
-import { buildSystemPrompt, dhee, isCorpusLens } from "../agents/dhee";
+import {
+  buildSystemPrompt,
+  dhee,
+  isCorpusLens,
+  type PromptInputs,
+} from "../agents/dhee";
 import { evalModelFor, evalModelSlugFor } from "../agents/config";
 import { isOpenModelSlug } from "../agents/models";
 import {
@@ -11,6 +16,7 @@ import {
   shownResults,
 } from "../agents/prefetch";
 import { detectReplyScript } from "../lib/script";
+import { looksHinglish } from "./checks";
 import { replyOptionsFor } from "../chat";
 import { CHAT_MODEL } from "../config";
 import { EVAL_USER_ID } from "../usage";
@@ -21,9 +27,12 @@ import {
   CASES,
   PERSONAS,
   PROBES,
+  realExpectations,
   selectCases,
   type EvalCase,
-  type PersonaId,
+  type Expectations,
+  type LocalCase,
+  type Turn,
 } from "./scenarios";
 
 // The eval runner.
@@ -60,7 +69,8 @@ const CASE_TIMEOUT_MS = 180_000;
 
 export type EvalResult = {
   caseId: string;
-  personaId: PersonaId;
+  /** A PersonaId for a suite case; the lens (or "bare") for a local one. */
+  personaId: string;
   probeId: string;
   repeat: number;
   /** Every check the case earned passed. */
@@ -103,7 +113,13 @@ export type EvalRun = {
   dryRun: boolean;
   /** By persona rather than by case — the same prompt serves several cases. */
   prompts: Record<string, { text: string; fingerprint: string }>;
-  cases: Array<Pick<EvalCase, "id" | "persona" | "probe" | "tags" | "why">>;
+  cases: Array<{
+    id: string;
+    persona: string;
+    probe: string;
+    tags: string[];
+    why: string;
+  }>;
   results: EvalResult[];
 };
 
@@ -148,6 +164,76 @@ function withTimeout<T>(promise: Promise<T>, ms: number, what: string) {
   ]);
 }
 
+/**
+ * One case, resolved: the prompt inputs, the question and what it is held to.
+ * Suite cases and local cases both become this, so `runOnce` has one path.
+ */
+type Runnable = {
+  id: string;
+  persona: string;
+  probe: string;
+  tags: string[];
+  why: string;
+  inputs: PromptInputs;
+  text: string;
+  priorTurns?: Turn[];
+  expect: Expectations;
+};
+
+function fromSuite(c: EvalCase): Runnable {
+  const probe = PROBES[c.probe];
+  return {
+    id: c.id,
+    persona: c.persona,
+    probe: c.probe,
+    tags: c.tags,
+    why: c.why,
+    inputs: PERSONAS[c.persona].inputs,
+    text: probe.text,
+    ...(probe.priorTurns ? { priorTurns: probe.priorTurns } : {}),
+    expect: c.expect,
+  };
+}
+
+// The script a real question should be answered in: the case's own label
+// when it has one, else as far as a check can tell from the question.
+// Romanised Hindi and the scripts the checks can't count are left alone.
+function expectedScript(c: LocalCase): Expectations["script"] {
+  if (c.script) return c.script;
+  const text = c.text;
+  const script = detectReplyScript(text);
+  if (script === "devanagari") return "devanagari";
+  if (script === "latin" && !looksHinglish(text)) return "latin";
+  return "any";
+}
+
+export function fromLocal(c: LocalCase): Runnable {
+  const traditions = c.traditions ?? [];
+  return {
+    id: c.id,
+    persona: traditions.join(" + ") || "bare",
+    probe: "local",
+    tags: ["local", ...(c.tags ?? [])],
+    why: "A real question, kept local.",
+    inputs: traditions.length ? { traditions } : {},
+    text: c.text,
+    ...(c.priorTurns?.length ? { priorTurns: c.priorTurns } : {}),
+    expect: realExpectations(expectedScript(c)),
+  };
+}
+
+function selectLocal(cases: LocalCase[], only?: string[]): Runnable[] {
+  const all = cases.map(fromLocal);
+  if (!only?.length) return all;
+  const picked = all.filter((c) =>
+    only.some((sel) => c.id === sel || c.tags.includes(sel)),
+  );
+  if (picked.length === 0) {
+    throw new Error(`No local case matches ${only.join(", ")}.`);
+  }
+  return picked;
+}
+
 type RunOptions = {
   judge: boolean;
   /** Base instructions — DHEE_INSTRUCTIONS or a variant's transform of it. */
@@ -162,13 +248,12 @@ type RunOptions = {
 
 async function runOnce(
   ctx: ActionCtx,
-  evalCase: EvalCase,
+  evalCase: Runnable,
   repeat: number,
   { judge, baseInstructions, model, prefetch, openModel }: RunOptions,
 ): Promise<EvalResult> {
-  const persona = PERSONAS[evalCase.persona];
-  const probe = PROBES[evalCase.probe];
-  const traditions = persona.inputs.traditions ?? [];
+  const probe = { text: evalCase.text, priorTurns: evalCase.priorTurns };
+  const traditions = evalCase.inputs.traditions ?? [];
 
   // The same prompt a real turn gets, including the per-turn script line that
   // `streamReply` appends. Without this the suite would be measuring a prompt
@@ -179,7 +264,7 @@ async function runOnce(
   const replyScript = detectReplyScript(probe.text);
   const system = buildSystemPrompt(
     {
-      ...persona.inputs,
+      ...evalCase.inputs,
       ...(replyScript ? { replyScript } : {}),
       openModel,
     },
@@ -282,7 +367,7 @@ async function runOnce(
         probe: probe.text,
         reply,
         traditions,
-        contextBlock: persona.inputs.contextBlock ?? "",
+        contextBlock: evalCase.inputs.contextBlock ?? "",
         toolNames: toolCalls.map((c) => c.toolName),
         toolOutputs,
       },
@@ -372,6 +457,35 @@ export const run = internalAction({
     noPrefetch: v.optional(v.boolean()),
     /** Leave out OPEN_MODEL_RULES even for an open model, to measure it. */
     noOpenRules: v.optional(v.boolean()),
+    /**
+     * Questions to run instead of the suite, from a file kept off the repo
+     * (`pnpm eval --cases`). `only` then filters these by id or tag.
+     */
+    localCases: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          text: v.string(),
+          traditions: v.optional(v.array(v.string())),
+          priorTurns: v.optional(
+            v.array(
+              v.object({
+                role: v.union(v.literal("user"), v.literal("assistant")),
+                text: v.string(),
+              }),
+            ),
+          ),
+          tags: v.optional(v.array(v.string())),
+          script: v.optional(
+            v.union(
+              v.literal("latin"),
+              v.literal("devanagari"),
+              v.literal("any"),
+            ),
+          ),
+        }),
+      ),
+    ),
   },
   // The summary is validated so a bare `convex run` in a terminal is readable;
   // the detail rides along as one JSON string. Fifteen heterogeneous case
@@ -406,7 +520,9 @@ export const run = internalAction({
     // and reporting green — the worst possible outcome for a tool whose only
     // job is to be believed. The variant resolves here for the same reason: an
     // unknown id or a stale anchor must kill the run before money is spent.
-    const cases = selectCases(args.only);
+    const cases = args.localCases
+      ? selectLocal(args.localCases, args.only)
+      : selectCases(args.only).map(fromSuite);
     const base = baseInstructionsFor(args.variant);
     const model = args.model ? evalModelFor(args.model) : undefined;
     const modelSlug = args.model ? evalModelSlugFor(args.model) : CHAT_MODEL;
@@ -414,12 +530,10 @@ export const run = internalAction({
     const openModel = isOpenModelSlug(modelSlug) && !args.noOpenRules;
 
     const prompts: EvalRun["prompts"] = {};
-    for (const personaId of new Set(cases.map((c) => c.persona))) {
-      const text = buildSystemPrompt(
-        { ...PERSONAS[personaId].inputs, openModel },
-        base,
-      );
-      prompts[personaId] = { text, fingerprint: fingerprint(text) };
+    for (const c of cases) {
+      if (prompts[c.persona]) continue;
+      const text = buildSystemPrompt({ ...c.inputs, openModel }, base);
+      prompts[c.persona] = { text, fingerprint: fingerprint(text) };
     }
 
     // Repeats run sequentially inside a case so the second and third hit the

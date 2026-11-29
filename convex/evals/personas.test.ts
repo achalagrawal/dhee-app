@@ -69,14 +69,18 @@ import { detectReplyScript, replyScriptInstruction } from "../lib/script";
 // and English-with-darshan-words staying English. The corpus and full personas
 // moved 175 more, for study mode's "answer first still holds" and no page
 // numbers in a reply about someone's life.
+//
+// Re-recorded 2026-11-29: every persona moved by 245, the shared base. Dhee's
+// feminine forms are her own voice only; example lines take their speaker's
+// gender. The first real-question run had a husband's lines in feminine forms.
 const PROMPT_FINGERPRINTS: Record<PersonaId, string> = {
-  bare: "9f350e58-18742",
-  stoic: "fb007e5f-19411",
-  advaita: "3397ba13-19418",
-  corpus: "19b79e30-21777",
-  personalized: "8e1e72f5-19044",
-  remembered: "acc101d7-19627",
-  full: "32048f8a-22964",
+  bare: "d9732b74-18987",
+  stoic: "3b5436fb-19656",
+  advaita: "3af140ef-19663",
+  corpus: "0e547c3c-22022",
+  personalized: "b2a525a9-19289",
+  remembered: "91af0763-19872",
+  full: "ecd10c5e-23209",
 };
 
 // The section separator `buildSystemPrompt` joins with.

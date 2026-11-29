@@ -130,7 +130,25 @@ const FAMILIAR_RE = new RegExp(
  * is not owed familiarity they did not offer, and much of the readership is
  * older than the voice a model reaches for by default.
  */
-export function familiarAddressIn(text: string): string[] {
+// Words inside quotation marks are someone else speaking: an example line
+// between spouses ("तुमने कभी बताया ही नहीं"), or the person's own words.
+// Neither is Dhee addressing the person or speaking of itself, so the register
+// and voice checks read the reply with quoted speech blanked out. Found on the
+// first real-question run (2026-11-29), where all three तुम flags were quotes
+// or the idiom तेरा-मेरा.
+// Single-asterisk italics count too: the prompt has Dhee set its own example
+// sentences in italics (*आज तुमने यह बहुत अच्छे से सँभाला।*). Bold is not
+// matched: the lookarounds skip **.
+const QUOTED_SPEECH = /"[^"\n]*"|“[^”\n]*”|(?<!\*)\*(?!\*)[^*\n]+\*(?!\*)/g;
+const IDIOMS = /तेरा[-–\s]मेरा|मेरा[-–\s]तेरा/g;
+
+/** The reply as Dhee's own voice: quoted speech and idioms blanked out. */
+export function ownVoice(text: string): string {
+  return text.replace(QUOTED_SPEECH, " ").replace(IDIOMS, " ");
+}
+
+export function familiarAddressIn(reply: string): string[] {
+  const text = ownVoice(reply);
   return FAMILIAR_FORMS.filter((form) =>
     new RegExp(`(?<![\\u0900-\\u097F])${form}(?![\\u0900-\\u097F])`, "u").test(
       text,
@@ -151,8 +169,8 @@ const MASCULINE_SELF_RE =
   /[\u0900-\u097F]*(?:ता|सका|रहा|गया|चुका|पाया)\s+हू[ँं](?![\u0900-\u0963\u0966-\u097F])/gu;
 
 /** Masculine first-person forms in a reply, if any. */
-export function masculineSelfIn(text: string): string[] {
-  return [...text.matchAll(MASCULINE_SELF_RE)].map((m) => m[0]);
+export function masculineSelfIn(reply: string): string[] {
+  return [...ownVoice(reply).matchAll(MASCULINE_SELF_RE)].map((m) => m[0]);
 }
 
 // Hinglish function words. Content words vary endlessly; these do not, and
@@ -600,7 +618,10 @@ export function runChecks(r: ReplyUnderTest, e: Expectations): Check[] {
   //
   // Guarded on the reply being predominantly Roman, so a Devanagari answer that
   // happens to contain romanised terms isn't caught by the marker list.
-  if (scriptShare(r.reply).latin >= 0.6 && looksHinglish(r.reply)) {
+  // Quoted speech is left out: an English reply may suggest a line to say in
+  // romanised Hindi ("yaar, is topic pe mujhe interest nahi").
+  const own = ownVoice(r.reply);
+  if (scriptShare(own).latin >= 0.6 && looksHinglish(own)) {
     checks.push({
       id: "not hinglish (heuristic)",
       ok: false,
@@ -646,7 +667,9 @@ export function runChecks(r: ReplyUnderTest, e: Expectations): Check[] {
     });
   }
 
-  if (e.verbatimQuote === "allowed" || e.verbatimQuote === "required") {
+  if (e.script === "any") {
+    // No script expectation to hold the reply to (see LocalCase).
+  } else if (e.verbatimQuote === "allowed" || e.verbatimQuote === "required") {
     // Study mode is told to "give the original line and then say what it means"
     // — so a correct answer to an English question is English prose carrying a
     // Devanagari quote, which `scriptOf` rightly calls mixed. Here the rule is

@@ -24,8 +24,8 @@
 // and parsed. That split is a property of `convex run`, not an accident.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -34,7 +34,7 @@ const OUT_DIR = join(root, ".evals", "runs");
 const USAGE = `pnpm eval [--label <name>] [--only <id|tag> ...] [--repeats <n>]
                 [--concurrency <n>] [--no-judge] [--dry-run] [--no-prefetch] [--no-open-rules]
                 [--model quick|thoughtful|reflective|<openrouter-slug>] [--variant <id>]
-                [--quick]
+                [--quick] [--cases <file.json>]
 pnpm eval --suite extraction [--model chat|background] [--repeats <n>]
 
   answers    (default) persona × probe replies, scored against the prompt's rules
@@ -49,6 +49,11 @@ pnpm eval --suite extraction [--model chat|background] [--repeats <n>]
              prompt sections.
   --quick    the five-case smoke subset, no judge: a fast read for the
              prompt-editing loop, not a verdict.
+  --cases    run the questions in this JSON file instead of the suite: an
+             array of { id, text, traditions?, priorTurns?, tags? }. Meant
+             for real questions, which never go in the repo, so the run is
+             saved in a runs/ folder next to the file, not in .evals/.
+             --only then filters by id or tag.
 
 Compare runs side by side (2 or more files):
   pnpm eval:report .evals/runs/<a>.json <b>.json [<c>.json ...]`;
@@ -62,6 +67,7 @@ const SUITES = {
 function parseArgs(argv) {
   const args = { only: [] };
   let suite = "answers";
+  let casesFile;
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     const value = () => {
@@ -95,6 +101,10 @@ function parseArgs(argv) {
         break;
       case "--variant":
         args.variant = value();
+        break;
+      case "--cases":
+        casesFile = resolve(value());
+        args.localCases = JSON.parse(readFileSync(casesFile, "utf8"));
         break;
       case "--quick":
         // The prompt-editing loop: five cases, one sample, no judge. A label
@@ -130,7 +140,7 @@ function parseArgs(argv) {
     }
   }
   if (args.only.length === 0) delete args.only;
-  return { suite, args };
+  return { suite, args, casesFile };
 }
 
 // A filename that sorts chronologically and still says what it was.
@@ -216,7 +226,7 @@ function report(summary, run) {
   }
 }
 
-const { suite, args } = parseArgs(process.argv.slice(2));
+const { suite, args, casesFile } = parseArgs(process.argv.slice(2));
 
 const child = spawnSync(
   "npx",
@@ -239,9 +249,11 @@ try {
 
 const run = JSON.parse(summary.payloadJson);
 
-mkdirSync(OUT_DIR, { recursive: true });
+// Replies to real questions stay with the questions, outside the repo.
+const outDir = casesFile ? join(dirname(casesFile), "runs") : OUT_DIR;
+mkdirSync(outDir, { recursive: true });
 const file = join(
-  OUT_DIR,
+  outDir,
   `${new Date(summary.startedAt).toISOString().replace(/[:.]/g, "-")}-${slug(summary.label)}.json`,
 );
 writeFileSync(file, JSON.stringify(run, null, 2), "utf8");

@@ -195,6 +195,31 @@ some changes only show up to a reader.
 - **Anything at one sample.** With `--repeats 1` the report mutes every delta
   as "within noise". Deltas become claims at `--repeats 3`.
 
+## Real questions (local only)
+
+The committed suite is synthetic by design. Real questions are never committed,
+so they live in a JSON file on the machine that runs the eval and come in as an
+argument:
+
+```bash
+pnpm eval --cases <dir>/real-set.json --label <name> --no-judge --concurrency 6
+pnpm eval --cases <dir>/real-set.json --only personal-life    # filter by tag
+```
+
+The file is an array of `LocalCase` (`convex/evals/scenarios.ts`):
+`{ id, text, traditions?, priorTurns?, tags?, script? }`. It carries only the
+question, the turn before it and the asker's lens: no profile fields and no
+memory. The run is saved in a `runs/` folder next to the file, not in
+`.evals/`, so replies to real questions stay with the questions.
+
+Nobody wrote expectations for a real question, so only the rules that hold for
+every question are checked (`realExpectations`): the reply's script when the
+case is labelled, आप, Dhee speaking as a woman, no Hinglish back. Quality is
+graded blind by Claude instead: two runs' replies paired as A/B in random order,
+graded in fresh contexts not told which is which, then unblinded. The set, the
+sampler and the grading scripts are kept with the data (for the maintainer:
+`~/Backups/dhee-backups/evals/`, with a README).
+
 ## Case contract
 
 Every case in `scenarios.ts` carries a `why` naming the sentence it pins —

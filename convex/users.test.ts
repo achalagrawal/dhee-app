@@ -589,6 +589,12 @@ describe("buildSystemPrompt — the prompt pack", () => {
     expect(base).toContain("In Hindi, you speak as a woman");
   });
 
+  test("keeps the feminine forms to Dhee's own voice, not example lines", () => {
+    expect(base).toContain("This is your own voice only");
+    expect(base).toContain("takes that speaker's gender");
+    expect(OPEN_MODEL_RULES).toContain("take that speaker's gender, not yours");
+  });
+
   test("spells सहअस्तित्व without a hyphen", () => {
     expect(base).not.toContain("सह-अस्तित्व");
   });

@@ -3,7 +3,6 @@ import {
   convexClient,
   crossDomainClient,
 } from "@convex-dev/better-auth/client/plugins";
-import type { BetterAuthClientPlugin } from "better-auth/client";
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
@@ -38,25 +37,29 @@ export const authClient = createAuthClient({
     // `Better-Auth-Cookie` header — SecureStore on native, localStorage on
     // web — against the `crossDomain`/`expo` server plugins in convex/auth.ts.
     //
-    // Note the *synchronous* SecureStore API: the plugin's storage contract is
-    // sync, and the `…Async` variants would hand it a Promise to store.
+    // Since @better-auth/expo 1.7 the storage contract takes both halves of
+    // SecureStore: the sync `getItem`/`setItem` for the initial session read,
+    // and the `…Async` variants for chunked cookie writes and cleanup. Pass
+    // each as itself; never put an async function in a sync slot, or the
+    // plugin stores a Promise.
     ...(Platform.OS === "web"
       ? [crossDomainClient({ storagePrefix: "dhee" })]
       : [
-          // The cast is a type-level papering-over, not a behavioural one:
-          // `@better-auth/expo` types `getActions` against its own copy of
-          // better-fetch's generics, which `better-auth`'s
-          // `BetterAuthClientPlugin` won't accept. Both are 1.6.25 and the
-          // runtime shapes match. Without it the whole plugin array degrades
-          // and `authClient` silently loses `emailOtp`.
+          // No cast here. On 1.6 this needed `as BetterAuthClientPlugin`
+          // because the two packages' better-fetch generics disagreed; on 1.7
+          // they line up, and the cast now does the damage instead: it widens
+          // the plugin array so `authClient` loses `getSession` and `convex`,
+          // and `ConvexBetterAuthProvider` in app/_layout.tsx stops typechecking.
           expoClient({
             scheme: "dhee",
             storagePrefix: "dhee",
             storage: {
               getItem: SecureStore.getItem,
               setItem: SecureStore.setItem,
+              getItemAsync: SecureStore.getItemAsync,
+              setItemAsync: SecureStore.setItemAsync,
             },
-          }) as BetterAuthClientPlugin,
+          }),
         ]),
   ],
 });

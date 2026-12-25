@@ -167,6 +167,12 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
       google: {
         clientId: process.env.AUTH_GOOGLE_ID ?? "",
         clientSecret: process.env.AUTH_GOOGLE_SECRET ?? "",
+        // Google's sign-in page names the host it will send the person back
+        // to. Built from baseURL that is a `.convex.site` name nobody
+        // recognises, so production sets this to the same callback on
+        // auth.dhee.app. Only Google's round trip moves: baseURL and the token
+        // issuer stay put, so nobody is signed out. Unset, it is baseURL's.
+        redirectURI: process.env.AUTH_GOOGLE_REDIRECT_URI || undefined,
       },
     },
 

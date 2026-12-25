@@ -174,7 +174,14 @@ from its own site URL, so these must match it exactly:
 ```
 http://127.0.0.1:3211/api/auth/callback/google        # local backend
 https://<prod-deployment>.convex.site/api/auth/callback/google
+https://auth.dhee.app/api/auth/callback/google        # production
 ```
+
+Google's sign-in page names the host it returns to. In production that is
+`auth.dhee.app`, a custom domain on the Convex deployment's HTTP actions, chosen
+by setting `AUTH_GOOGLE_REDIRECT_URI` to the address above. Unset it to go back to
+the `.convex.site` one, which stays registered. Don't use the dashboard's
+`CONVEX_SITE_URL` override for this: it also changes the token issuer.
 
 A single Web client covers web, iOS and Android: the browser hits Convex's HTTP
 endpoint and Convex exchanges the code server-side, so the client secret never
@@ -250,6 +257,7 @@ node scripts/worktree-setup.mjs --install
 | `EXTRA_TRUSTED_ORIGINS`                      | Convex deployment | Extra allowed origins: preview URLs (set by the Vercel build) and worktree ports (set by `pnpm dev`) |
 | `AUTH_GOOGLE_ID`                             | Convex deployment | Google OAuth client id ("Continue with Google")                                                      |
 | `AUTH_GOOGLE_SECRET`                         | Convex deployment | Google OAuth client secret                                                                           |
+| `AUTH_GOOGLE_REDIRECT_URI`                   | Convex deployment | Production only: Google's return address on `auth.dhee.app`                                          |
 | `MD_MCP_URL`                                 | Convex deployment | Corpus MCP endpoint (optional; defaults to the hosted one)                                           |
 | `EXPO_PUBLIC_CONVEX_URL`                     | `.env.local`      | Written automatically by `convex dev`                                                                |
 | `EXPO_PUBLIC_CONVEX_SITE_URL`                | `.env.local`      | Where the auth client reaches Better Auth's handler; derived from the URL above when unset           |

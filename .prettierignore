@@ -19,3 +19,5 @@ mockup/
 public/
 # Saved eval runs and reports (`pnpm eval`) — machine-written, gitignored.
 .evals/
+# The built copy of the books, gitignored (scripts/build-corpus.mjs).
+.corpus/

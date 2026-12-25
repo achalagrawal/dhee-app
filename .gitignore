@@ -71,3 +71,7 @@ public/
 # and captures full model replies, so these are local artefacts, not history.
 # Also listed in .prettierignore — Prettier does not read this file.
 .evals/
+
+# The books, built for `convex import` by scripts/build-corpus.mjs. Their text
+# is not ours to publish. Also listed in .prettierignore.
+.corpus/

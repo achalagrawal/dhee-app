@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { internalAction } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { type ActionCtx, internalAction } from "./_generated/server";
 import {
   type Book,
   LEXICON_PAGE_NOTE,
@@ -14,7 +15,10 @@ import {
 import { callMcpTool } from "./lib/mcp";
 import { capPassages } from "./lib/passages";
 
-// Retrieval layer over the MD corpus MCP server. These are internal-only:
+// Retrieval layer over the books. Exact search, pages, contents and the list
+// of books come from Dhee's own copy (convex/corpus.ts); search by meaning and
+// the lexicon come from the MD corpus MCP server, which also stands in for the
+// copy on a deployment that hasn't loaded one. These are internal-only:
 // the client never touches the corpus directly, it reaches it through the
 // agent's tool calls in convex/tools/md.ts.
 //
@@ -88,15 +92,27 @@ export const semanticSearch = internalAction({
   handler: async (_ctx, args) => await semanticSearchText(args),
 });
 
-export async function lexicalSearchText({
-  query,
-  page,
-  bookIds,
-}: {
-  query: string;
-  page?: number;
-  bookIds?: number[];
-}): Promise<string> {
+/** Only what reading the copy needs, so any action can pass its own ctx. */
+type CorpusCtx = Pick<ActionCtx, "runQuery">;
+
+export async function lexicalSearchText(
+  ctx: CorpusCtx,
+  {
+    query,
+    page,
+    bookIds,
+  }: {
+    query: string;
+    page?: number;
+    bookIds?: number[];
+  },
+): Promise<string> {
+  const own = await ctx.runQuery(internal.corpus.exactSearch, {
+    query,
+    page,
+    bookIds,
+  });
+  if (own !== null) return own;
   // Same treatment as the semantic search: this returns passages too, and its
   // long tail is the wider of the two.
   return capPassages(
@@ -109,12 +125,15 @@ export async function lexicalSearchText({
 }
 
 /** Exact phrase, recovering in the same call when nothing contains it. */
-export async function exactPhraseOrClosest(args: {
-  query: string;
-  page?: number;
-  bookIds?: number[];
-}): Promise<string> {
-  const exact = await lexicalSearchText(args);
+export async function exactPhraseOrClosest(
+  ctx: CorpusCtx,
+  args: {
+    query: string;
+    page?: number;
+    bookIds?: number[];
+  },
+): Promise<string> {
+  const exact = await lexicalSearchText(ctx, args);
   const envelope = parseEnvelope(exact);
   // Only the first page of a search that found nothing. A later page that is
   // empty is the end of a real result list, not a miss.
@@ -144,7 +163,8 @@ export const lexicalSearch = internalAction({
     bookIds: v.optional(v.array(v.number())),
   },
   returns: v.string(),
-  handler: async (_ctx, args) => await exactPhraseOrClosest(args),
+  handler: async (ctx, args): Promise<string> =>
+    await exactPhraseOrClosest(ctx, args),
 });
 
 async function lookupOnce(word: string, exactOnly?: boolean) {
@@ -233,16 +253,18 @@ export const lookupParibhasha = internalAction({
 export const listBooks = internalAction({
   args: {},
   returns: v.string(),
-  handler: async () => {
-    return await callMcpTool("list_books", {});
+  handler: async (ctx): Promise<string> => {
+    const own = await ctx.runQuery(internal.corpus.books, {});
+    return own ?? (await callMcpTool("list_books", {}));
   },
 });
 
 export const getBookToc = internalAction({
   args: { bookId: v.number() },
   returns: v.string(),
-  handler: async (_ctx, { bookId }) => {
-    return await callMcpTool("get_book_toc", { book_id: bookId });
+  handler: async (ctx, { bookId }): Promise<string> => {
+    const own = await ctx.runQuery(internal.corpus.toc, { bookId });
+    return own ?? (await callMcpTool("get_book_toc", { book_id: bookId }));
   },
 });
 
@@ -252,7 +274,9 @@ export const getBookPage = internalAction({
     pageNo: v.number(),
   },
   returns: v.string(),
-  handler: async (_ctx, { bookId, pageNo }) => {
+  handler: async (ctx, { bookId, pageNo }): Promise<string> => {
+    const own = await ctx.runQuery(internal.corpus.page, { bookId, pageNo });
+    if (own !== null) return own;
     const page = await callMcpTool("get_book_page", {
       book_id: bookId,
       page_no: pageNo,

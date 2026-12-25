@@ -137,25 +137,35 @@ export function wordCount(query: string): number {
   return query.trim().split(/\s+/).filter(Boolean).length;
 }
 
-export type Book = { id: number; title: string; total_pages?: number };
+export type Book = {
+  id: number;
+  title: string;
+  total_pages?: number;
+  /** The last numbered page, when known: total_pages also counts front matter. */
+  last_page?: number;
+};
 
 /**
  * Why a readPage failed, in terms the model can act on: which ids exist, or
  * which pages a real book has. Null when the book and page look valid, so the
- * server's own error stands.
+ * server's own error stands — and when the list of books is empty, which means
+ * the list couldn't be fetched, not that the id is wrong. During the December
+ * 2026 outage that case told models a real book didn't exist.
  */
 export function explainPageError(
   books: Book[],
   bookId: number,
-  pageNo: number,
+  pageNo?: number,
 ): string | null {
+  if (books.length === 0) return null;
   const book = books.find((b) => b.id === bookId);
   if (!book) {
     const ids = books.map((b) => `${b.id} (${b.title})`).join(", ");
     return `There is no book with id ${bookId}. Book ids come from listBooks or a search result; the books are: ${ids}. If this page number came from lookupDefinition, it is a page of Paribhasha Sanhita and can't be read here.`;
   }
-  if (book.total_pages !== undefined && pageNo > book.total_pages) {
-    return `Book ${bookId} (${book.title}) has pages 1–${book.total_pages}; there is no page ${pageNo}. If this page number came from lookupDefinition, it is a page of Paribhasha Sanhita, not of this book.`;
+  const last = book.last_page ?? book.total_pages;
+  if (last !== undefined && pageNo !== undefined && pageNo > last) {
+    return `Book ${bookId} (${book.title}) has pages 1–${last}; there is no page ${pageNo}. If this page number came from lookupDefinition, it is a page of Paribhasha Sanhita, not of this book.`;
   }
   return null;
 }

@@ -1,4 +1,4 @@
-// Renders docs/legal/*.md into standalone HTML in public/, which
+// Renders docs/legal/*.md and docs/about.md into standalone HTML in public/, which
 // `expo export -p web` copies verbatim into dist/.
 //
 // The reason these are static files rather than expo-router screens: the web
@@ -19,6 +19,16 @@ import { previewTags, site } from "./lib/meta.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const PAGES = [
+  // What Google's OAuth review is given as the app's home page. It has to say
+  // what Dhee does and link the privacy policy without a sign-in, which
+  // dhee.app itself, being the app, does not.
+  {
+    slug: "about",
+    src: "docs/about.md",
+    title: "About",
+    description:
+      "Dhee is an AI companion for questions about life, in plain English or Hindi, grounded in Madhyasth Darshan.",
+  },
   {
     slug: "privacy",
     src: "docs/legal/privacy.md",
@@ -143,13 +153,18 @@ ${previewTags({
         -webkit-text-size-adjust: 100%;
       }
       .page { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
-      nav { display: flex; gap: 1.25rem; margin-bottom: 2.5rem; font-size: .9rem; }
+      nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-bottom: 2.5rem; font-size: .9rem; }
       h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 1.5rem; }
       h2 { font-size: 1.3rem; margin: 2.5rem 0 .75rem; }
       h3 { font-size: 1.05rem; margin: 2rem 0 .5rem; }
       p, li { color: var(--text-soft); }
       strong { color: var(--text); }
       a { color: var(--accent); }
+      .cta {
+        display: inline-block; padding: .7rem 1.4rem; border-radius: 999px;
+        background: var(--accent); color: var(--bg); text-decoration: none;
+        font-weight: 600;
+      }
       hr { border: 0; border-top: 1px solid var(--border); margin: 2.5rem 0; }
       ul, ol { padding-left: 1.25rem; }
       li { margin: .35rem 0; }

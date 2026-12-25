@@ -476,7 +476,7 @@ export const incognitoReply = action({
       .filter((m) => m.role === "user")[1];
     // The first round of lookups runs while Auto routes, so it costs no wait
     // of its own; the route's kind then decides what of it the model sees.
-    const prefetching = runPrefetch(planPrefetch(latest?.text ?? ""));
+    const prefetching = runPrefetch(ctx, planPrefetch(latest?.text ?? ""));
     const route =
       resolveModelTier(
         personalization.preferredModel,
@@ -710,7 +710,7 @@ export const streamReply = internalAction({
     // The first round of lookups runs while Auto routes, so it costs no wait
     // of its own; the route's kind then decides what of it the model sees.
     // See convex/agents/prefetch.ts.
-    const prefetching = runPrefetch(planPrefetch(promptText ?? ""));
+    const prefetching = runPrefetch(ctx, planPrefetch(promptText ?? ""));
     // Auto picks a tier for this turn; any other choice is used as stored.
     const route =
       resolveModelTier(

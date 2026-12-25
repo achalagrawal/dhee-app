@@ -73,6 +73,7 @@ failure surfaces, scroll — are pinned in [`specs/chat-loop.md`](./specs/chat-l
 | Message feedback (👍/👎)                  | ✅     | `chat.setMessageFeedback/threadFeedback` | UI wired too; active rating shown in `accentStrong`                       |
 | Message action sheet (mobile)             | ✅     | inline actions row                       | Not building one — the inline row covers it (#18)                         |
 | Crisis / safety flag banner               | ✅     | `lib/crisis.ts`, `CrisisBanner`          | Server-side, EN + HI; → `/support`                                        |
+| Books on Convex                           | 🟡     | `convex/corpus.ts`                       | `specs/corpus-on-convex.md`; the new edition is still to come             |
 | Artifacts in-message + sheet              | ⬜     | —                                        | `state.artifactsOpen/codeDraft`                                           |
 | Lightbox (image viewer)                   | ⬜     | —                                        | `state.lightbox`                                                          |
 | Scroll-to-bottom button + pull-to-refresh | ✅     | `chat/[threadId].tsx`                    | Pull-to-refresh dropped by design (spec §8)                               |

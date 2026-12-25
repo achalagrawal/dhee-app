@@ -293,7 +293,10 @@ async function runOnce(
     // No route kind here (the suite picks the model itself), which is how a
     // person with a fixed tier is served: everything the prefetch found.
     const prefetched = prefetch
-      ? shownResults(await runPrefetch(planPrefetch(probe.text)), undefined)
+      ? shownResults(
+          await runPrefetch(ctx, planPrefetch(probe.text)),
+          undefined,
+        )
       : [];
     const note = prefetchNote(prefetched, undefined);
     const result = await withTimeout(

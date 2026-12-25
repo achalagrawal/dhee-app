@@ -281,4 +281,40 @@ export default defineSchema({
   })
     .index("by_thread_and_order", ["threadId", "order"])
     .index("by_user", ["userId"]),
+
+  // Dhee's copy of the books (convex/corpus.ts). Built outside the app by
+  // scripts/build-corpus.mjs and loaded with `convex import`; the text is
+  // never committed to this repository.
+  corpusBooks: defineTable({
+    bookId: v.number(),
+    title: v.string(),
+    author: v.string(),
+    category: v.string(),
+    // Front matter included; `lastPage` is the last numbered page.
+    totalPages: v.number(),
+    lastPage: v.number(),
+    // In reading order, nesting given by depth. The longest has 60 entries.
+    toc: v.array(
+      v.object({ title: v.string(), pageNo: v.number(), depth: v.number() }),
+    ),
+  }).index("by_bookId", ["bookId"]),
+
+  // Front matter is numbered -1, -2, …; there is no page 0.
+  corpusPages: defineTable({
+    bookId: v.number(),
+    pageNo: v.number(),
+    content: v.string(),
+  }).index("by_bookId_and_pageNo", ["bookId", "pageNo"]),
+
+  // One small row per page for exact search: the page's words in the ASCII
+  // form of convex/lib/corpusText.ts, which Convex's tokenizer can index.
+  // Apart from corpusPages so a search can check a thousand of them cheaply.
+  corpusSearch: defineTable({
+    bookId: v.number(),
+    pageNo: v.number(),
+    text: v.string(),
+  }).searchIndex("search_text", {
+    searchField: "text",
+    filterFields: ["bookId"],
+  }),
 });

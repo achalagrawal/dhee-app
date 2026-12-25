@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { ActionCtx } from "./_generated/server";
 import { bookIdParam, exactPhraseOrClosest, lookupWithRecovery } from "./md";
 
 /** Answers MCP tool calls from a table, SSE-framed like the real server. */
@@ -21,6 +22,11 @@ function stubMcp(
   );
   return calls;
 }
+
+/** A deployment with no copy of the books: every read goes to the server. */
+const noCopy = {
+  runQuery: async () => null,
+} as unknown as Pick<ActionCtx, "runQuery">;
 
 const none = { count: 0, results: [], related: [] };
 const entry = (hindi: string) => ({
@@ -77,7 +83,7 @@ describe("md — exact search recovers in the same call", () => {
         : { count: 1, results: [{ book_id: 139, page_no: 4, text: "…" }] },
     );
     const out = JSON.parse(
-      await exactPhraseOrClosest({ query: "कार्य कर्म अंतर पहचान" }),
+      await exactPhraseOrClosest(noCopy, { query: "कार्य कर्म अंतर पहचान" }),
     );
     expect(calls.map((c) => c.name)).toEqual([
       "lexical_search_books",
@@ -91,11 +97,11 @@ describe("md — exact search recovers in the same call", () => {
   test("hits, and the empty end of a later page, come back untouched", async () => {
     let calls = stubMcp(() => ({ count: 1, results: [{ text: "…" }] }));
     expect(
-      JSON.parse(await exactPhraseOrClosest({ query: "समाधान" })).count,
+      JSON.parse(await exactPhraseOrClosest(noCopy, { query: "समाधान" })).count,
     ).toBe(1);
     expect(calls).toHaveLength(1);
     calls = stubMcp(() => ({ count: 0, results: [] }));
-    await exactPhraseOrClosest({ query: "समाधान", page: 3 });
+    await exactPhraseOrClosest(noCopy, { query: "समाधान", page: 3 });
     expect(calls).toHaveLength(1);
   });
 });

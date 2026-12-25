@@ -80,6 +80,13 @@ describe("explainPageError", () => {
   test("a page past the end gives the range", () => {
     expect(explainPageError(books, 142, 193)).toContain("pages 1–141");
   });
+  test("the last numbered page wins over a count with front matter in it", () => {
+    const book = { id: 138, title: "…", total_pages: 219, last_page: 199 };
+    expect(explainPageError([book], 138, 205)).toContain("pages 1–199");
+  });
+  test("an empty list means it couldn't be fetched, so nothing is claimed", () => {
+    expect(explainPageError([], 138, 10)).toBeNull();
+  });
   test("a valid id and page leaves the server's error standing", () => {
     expect(explainPageError(books, 139, 12)).toBeNull();
   });

@@ -1,4 +1,5 @@
 import type { ModelMessage } from "ai";
+import type { ActionCtx } from "../_generated/server";
 import { lexicalSearchText, lookupExactOnly, semanticSearchText } from "../md";
 import { isEmpty, parseEnvelope } from "../lib/corpusRecovery";
 import type { RouteDecision } from "./router";
@@ -17,7 +18,7 @@ import type { RouteDecision } from "./router";
 // What to fetch can't wait for the question's kind (that would put routing
 // and lookups back in series), so everything plausible is fetched, and the
 // kind then decides which of it the model sees. The lookups are on Dhee's own
-// corpus server and cost nothing per call.
+// copy of the books and corpus server, and cost next to nothing per call.
 
 type Kind = RouteDecision["kind"] | undefined;
 
@@ -216,6 +217,7 @@ async function settle<T>(promise: Promise<T>): Promise<T | null> {
  * slow is left out, and the model searches for itself as before.
  */
 export async function runPrefetch(
+  ctx: Pick<ActionCtx, "runQuery">,
   plan: PrefetchPlan | null,
 ): Promise<PrefetchResult[]> {
   if (!plan) return [];
@@ -247,7 +249,7 @@ export async function runPrefetch(
     const query = plan.exact;
     jobs.push(
       settle(
-        lexicalSearchText({ query }).then((output) => ({
+        lexicalSearchText(ctx, { query }).then((output) => ({
           tool: "searchExactPhrase" as const,
           input: { query },
           output,

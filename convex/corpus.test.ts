@@ -213,3 +213,61 @@ test("corpus — with no copy loaded, the tools still ask the server", async () 
     "lexical_search_books",
   ]);
 });
+
+describe("corpus — over HTTP, for the MCP server", () => {
+  const get = async (t: Harness, path: string) => {
+    const response = await t.fetch(path, { method: "GET" });
+    return { status: response.status, body: await response.json() };
+  };
+
+  test("serves the same envelopes the tools get", async () => {
+    const t = initTest();
+    await load(t);
+    expect(await get(t, "/corpus/books")).toMatchObject({
+      status: 200,
+      body: { count: 2 },
+    });
+    expect(await get(t, "/corpus/toc?book_id=138")).toMatchObject({
+      status: 200,
+      body: { count: 3 },
+    });
+    expect(await get(t, "/corpus/page?book_id=138&page_no=-1")).toMatchObject({
+      status: 200,
+      body: { has_previous: false },
+    });
+    const q = encodeURIComponent("संबंध");
+    expect(await get(t, `/corpus/search?q=${q}&book_ids=142`)).toMatchObject({
+      status: 200,
+      body: { total_matches: 1 },
+    });
+  });
+
+  test("a page that doesn't exist is a 404 that says what does", async () => {
+    const t = initTest();
+    await load(t);
+    const { status, body } = await get(t, "/corpus/page?book_id=138&page_no=9");
+    expect(status).toBe(404);
+    expect(body.error).toContain("pages 1–3");
+  });
+
+  test.each([
+    "/corpus/toc",
+    "/corpus/page?book_id=138",
+    "/corpus/page?book_id=x&page_no=1",
+    "/corpus/search",
+    "/corpus/search?q=a&page=two",
+    "/corpus/search?q=a&book_ids=1;2",
+    `/corpus/search?q=${"a".repeat(501)}`,
+  ])("refuses %s", async (path) => {
+    const t = initTest();
+    await load(t);
+    expect((await get(t, path)).status).toBe(400);
+  });
+
+  test("with no books loaded it says so, and asks no one else", async () => {
+    const t = initTest();
+    const fetch = noNetwork();
+    expect((await get(t, "/corpus/books")).status).toBe(503);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

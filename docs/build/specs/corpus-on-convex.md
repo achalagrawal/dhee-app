@@ -34,6 +34,10 @@ books rarely change, so Dhee keeps its own copy.
   virama. `convex/lib/corpusText.ts` writes each word as one ASCII token.
 - Tests: `convex/corpus.test.ts`, `convex/lib/corpusText.test.ts`.
 
+- `convex/corpusHttp.ts` serves the same envelopes read-only at `/corpus/books`,
+  `/toc`, `/page` and `/search`, for the MCP server. Open, as the books are
+  public; it never calls the MCP server, so the two can't loop.
+
 ## Loading the books
 
 The text is not committed. Build it from the book server's SQLite file:
@@ -52,4 +56,3 @@ Never `--replace-all`, which also empties every other table. After changing
 - The new book server's text (`be.madhyasth.org`), which has different page
   numbers and book codes. It has to arrive together with a new index for search
   by meaning, or citations stop matching.
-- Pointing the MCP server at this copy.

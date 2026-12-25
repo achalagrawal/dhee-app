@@ -23,6 +23,7 @@ import type * as auth from "../auth.js";
 import type * as chat from "../chat.js";
 import type * as config from "../config.js";
 import type * as corpus from "../corpus.js";
+import type * as corpusHttp from "../corpusHttp.js";
 import type * as dev from "../dev.js";
 import type * as devEmail from "../devEmail.js";
 import type * as email from "../email.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   chat: typeof chat;
   config: typeof config;
   corpus: typeof corpus;
+  corpusHttp: typeof corpusHttp;
   dev: typeof dev;
   devEmail: typeof devEmail;
   email: typeof email;

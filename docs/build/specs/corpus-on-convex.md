@@ -13,7 +13,11 @@ books rarely change, so Dhee keeps its own copy.
 ## Behavioral contract
 
 - `searchExactPhrase`, `readPage`, `readBookToc` and `listBooks` answer from
-  Convex. `searchWisdom` and `lookupDefinition` still use the MCP server.
+  Convex. `searchWisdom` and `lookupDefinition` use the MCP server, which is a
+  Convex project of its own at `mcp.dhee.app` (repo md-mcp) with no access to
+  Dhee's data. It searches 12 books by meaning; the old one searched 5.
+- Every call to it carries `X-Mcp-Private`, so its search log keeps no text from
+  Dhee. The queries can be people's own words, incognito chats included.
 - Book ids and page numbers are the old server's, because the search by meaning
   still cites them.
 - Exact search returns pages with the words in a row first, then pages with

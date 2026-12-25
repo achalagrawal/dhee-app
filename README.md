@@ -33,7 +33,7 @@ the moment raw passages come back.
 - **Backend**: [Convex](https://convex.dev) with the [Agent component](https://docs.convex.dev/agents) for threads, messages, and streaming; [Workflows](https://docs.convex.dev/agents/workflows) for background memory extraction.
 - **LLM**: [OpenRouter](https://openrouter.ai) via the Vercel AI SDK. The model slug is a single constant in `convex/config.ts`, so switching providers — including to open-weight models — is a one-line change.
 - **App**: [Expo](https://expo.dev) (managed, Expo Router) — iOS, Android, and web from one TypeScript codebase.
-- **Retrieval**: Madhyasth Darshan corpus over MCP at `https://md-mcp.achal.xyz/mcp`, called from Convex actions.
+- **Retrieval**: Madhyasth Darshan corpus over MCP at `https://mcp.dhee.app/mcp`, called from Convex actions.
 - **Auth**: [Better Auth](https://better-auth.com) via its [Convex component](https://labs.convex.dev/better-auth) — email OTP and Google, with user records in our own deployment. Sign-in mail goes out over the SES v2 HTTP API.
 
 ### Version constraints worth knowing

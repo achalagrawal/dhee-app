@@ -81,7 +81,7 @@ plainly, alongside the mitigation the schema already commits to: every inference
 lives in a row the person can read, edit, and delete.
 
 **The corpus lookup is disclosed.** Query text leaving our backend for
-`md-mcp.achal.xyz` is a real third-party hop and is in the inventory, including
+`mcp.dhee.app` is in the inventory, including
 the fact that it happens in incognito conversations too.
 
 **No promise not to train.** The drafts originally carried it three times — in
@@ -106,7 +106,7 @@ both documents.
 | Conversations, threads, and streamed replies are stored server-side                         | `convex/chat.ts` (agent component tables via `@convex-dev/agent`)                                     |
 | Message text goes to OpenRouter, then to DeepSeek or to Anthropic's Claude                  | `MODEL_SLUGS` / `DEFAULT_MODEL_TIER` in `convex/agents/models.ts`, `convex/agents/config.ts`          |
 | Background work always goes to Anthropic, whichever tier is chosen                          | `BACKGROUND_MODEL` in `convex/config.ts`; `chat.titleThread`, `memory.extractFromThread`              |
-| Query text goes to the corpus service at `md-mcp.achal.xyz`                                 | `DEFAULT_MD_MCP_URL` in `convex/config.ts`, `convex/lib/mcp.ts`, `convex/tools/md.ts`                 |
+| Query text goes to the corpus service at `mcp.dhee.app`                                     | `DEFAULT_MD_MCP_URL` in `convex/config.ts`, `convex/lib/mcp.ts`, `convex/tools/md.ts`                 |
 | The corpus is searched for most life questions, and in incognito too                        | `convex/tools/md.ts` descriptions; `incognitoReply` comment in `convex/chat.ts`                       |
 | Titles and summaries are model-generated from the conversation                              | `chat.titleThread`                                                                                    |
 | Dhee infers values, relationships, aspirations, patterns, and context                       | `convex/memory.ts` (`extractionSchema`), `convex/schema.ts` (`observations`)                          |
@@ -188,9 +188,11 @@ from this repository:
   published terms. Confirm the OpenRouter account has not opted into any
   prompt-logging or data-collection tier; if it has, the paragraph needs a
   sentence saying so.
-- Whether the corpus service at `md-mcp.achal.xyz` is first-party or a third
-  party, where it runs, and whether it logs the queries it receives. If it is a
-  third party, it needs a processing agreement and a named mention.
+- Whether to name Agentset. The corpus service at `mcp.dhee.app` is first-party:
+  its own Convex project, which keeps a count of Dhee's searches and none of
+  their text (the `X-Mcp-Private` header in `convex/lib/mcp.ts`). To search by
+  meaning it passes the query on to Agentset, a third party the policy does not
+  name.
 - The Convex, SES, Vercel, and Google regions and data-residency positions,
   which the European transfers paragraph depends on.
 - Convex's backup and snapshot retention, which is the basis for the policy's

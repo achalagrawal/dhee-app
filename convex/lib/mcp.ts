@@ -43,6 +43,10 @@ export async function callMcpTool(
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      // The MCP server logs searches to learn what to improve. Dhee's can be
+      // people's own words (see convex/agents/prefetch.ts) and come from
+      // incognito chats too, so it is told to keep none of their text.
+      "X-Mcp-Private": "1",
     },
     body: JSON.stringify({
       jsonrpc: "2.0",

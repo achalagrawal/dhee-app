@@ -120,4 +120,4 @@ export const MEMORY_EXTRACTION_IDLE_MS = 10 * 60 * 1000;
 
 // Where to reach the MD corpus MCP server. Override with the MD_MCP_URL
 // Convex env var if this endpoint moves.
-export const DEFAULT_MD_MCP_URL = "https://md-mcp.achal.xyz/mcp";
+export const DEFAULT_MD_MCP_URL = "https://mcp.dhee.app/mcp";

@@ -10,7 +10,7 @@ back to the repo and the work that still has to happen outside these documents.
 
 <!-- internal:end -->
 
-_Last updated 26 July 2026._
+_Last updated 25 December 2026._
 
 ---
 
@@ -72,7 +72,7 @@ services. Here is all of it:
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | Your messages, conversation history, profile, and everything Dhee has learned about you      | **Convex** — our application database and file storage                                                                         | Storing and serving the app                                          |
 | The text of your messages, and the plain-language summary of what Dhee understands about you | **OpenRouter**, which routes it to the model that writes Dhee's replies (currently DeepSeek or Anthropic's Claude — see below) | Generating each reply                                                |
-| A short search query derived from what you asked                                             | The **corpus service at `md-mcp.achal.xyz`**                                                                                   | Looking up perspective from the source texts Dhee is grounded in     |
+| A short search query derived from what you asked                                             | The **corpus service at `mcp.dhee.app`**                                                                                       | Looking up perspective from the source texts Dhee is grounded in     |
 | Recent messages from a conversation                                                          | **Anthropic** (Claude), in a separate background request — whichever setting you are on                                        | Working out what to remember about you, and titling the conversation |
 | Your email address, and a six-digit code                                                     | **Amazon SES**                                                                                                                 | Sending your sign-in code                                            |
 | Your Google account details, if you use Google sign-in                                       | **Google**                                                                                                                     | Signing you in                                                       |

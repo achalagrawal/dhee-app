@@ -61,7 +61,7 @@ expo-env.d.ts
 .vercel
 
 # public/ is what `expo export` copies verbatim into dist/, and all of it is
-# generated: the legal pages by `pnpm build:legal` from docs/legal/*.md, the
+# generated: the legal and About pages by `pnpm build:legal` from docs/, the
 # HTML shell and the web manifest by `pnpm build:shell`, the Home Screen icons
 # by `pnpm icons` and the link-preview card by `pnpm og`, both from the
 # DheeMark geometry. Nothing in here is hand-written; the sources are.

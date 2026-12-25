@@ -5,6 +5,7 @@
   "installCommand": "pnpm install",
   "framework": null,
   "rewrites": [
+    { "source": "/about", "destination": "/about.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/safety", "destination": "/safety.html" },

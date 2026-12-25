@@ -111,7 +111,8 @@ footer, and the modal treatment. Each is its own ⬜ row in Epic 10.
 One Google **Web application** OAuth client covers all platforms: the browser
 hits Convex's HTTP endpoint and Convex exchanges the code server-side, so no
 secret ships in the app bundle. Authorized redirect URI per deployment is
-`${CONVEX_SITE_URL}/api/auth/callback/google`. Deployment env vars:
+`${CONVEX_SITE_URL}/api/auth/callback/google`, or `AUTH_GOOGLE_REDIRECT_URI` when
+set, which production does so that Google names `auth.dhee.app`. Deployment env vars:
 `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `SITE_URL` (documented in `README.md`).
 
 ## Verification

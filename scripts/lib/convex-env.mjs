@@ -44,6 +44,7 @@ export const SKIP = new Map([
     "AUTH_GOOGLE_SECRET",
     "Google sign-in needs a redirect URI registered per deployment",
   ],
+  ["AUTH_GOOGLE_REDIRECT_URI", "production's own callback address"],
 ]);
 
 // `convex env list` quotes a value it couldn't write bare. The only form that

@@ -75,7 +75,7 @@ describe("explainPageError", () => {
   test("an id that doesn't exist lists the ones that do", () => {
     const text = explainPageError(books, 1, 10)!;
     expect(text).toContain("no book with id 1");
-    expect(text).toContain("142 (व्यवहारात्मक जनवाद)");
+    expect(text).toContain("VJ (व्यवहारात्मक जनवाद)");
   });
   test("a page past the end gives the range", () => {
     expect(explainPageError(books, 142, 193)).toContain("pages 1–141");

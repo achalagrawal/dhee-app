@@ -15,6 +15,8 @@
 //
 // Each of those cost a round. Pure functions here; convex/md.ts does the I/O.
 
+import { type BookId, codeOf } from "./books";
+
 /** A corpus tool's JSON envelope, parsed, or null when it isn't JSON. */
 export type Envelope = {
   count?: number;
@@ -138,7 +140,7 @@ export function wordCount(query: string): number {
 }
 
 export type Book = {
-  id: number;
+  id: BookId;
   title: string;
   total_pages?: number;
   /** The last numbered page, when known: total_pages also counts front matter. */
@@ -154,18 +156,26 @@ export type Book = {
  */
 export function explainPageError(
   books: Book[],
-  bookId: number,
+  bookId: BookId,
   pageNo?: number,
+  /** The book's first page: below zero when it has front matter. */
+  firstPage?: number,
 ): string | null {
   if (books.length === 0) return null;
-  const book = books.find((b) => b.id === bookId);
+  const book = books.find((b) => codeOf(b.id) === codeOf(bookId));
   if (!book) {
-    const ids = books.map((b) => `${b.id} (${b.title})`).join(", ");
+    const ids = books.map((b) => `${codeOf(b.id)} (${b.title})`).join(", ");
     return `There is no book with id ${bookId}. Book ids come from listBooks or a search result; the books are: ${ids}. If this page number came from lookupDefinition, it is a page of Paribhasha Sanhita and can't be read here.`;
   }
   const last = book.last_page ?? book.total_pages;
-  if (last !== undefined && pageNo !== undefined && pageNo > last) {
-    return `Book ${bookId} (${book.title}) has pages 1–${last}; there is no page ${pageNo}. If this page number came from lookupDefinition, it is a page of Paribhasha Sanhita, not of this book.`;
-  }
-  return null;
+  if (last === undefined || pageNo === undefined) return null;
+  if (pageNo >= 1 && pageNo <= last) return null;
+  const frontMatter =
+    firstPage !== undefined && firstPage < 0
+      ? `, and front matter ${firstPage} to -1`
+      : "";
+  const range = `${book.title} has pages 1–${last}${frontMatter}; there is no page ${pageNo}.`;
+  return pageNo > last
+    ? `${range} If this page number came from lookupDefinition, it is a page of Paribhasha Sanhita, not of this book.`
+    : range;
 }

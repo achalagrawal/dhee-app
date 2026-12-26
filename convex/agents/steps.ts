@@ -19,7 +19,7 @@ import type { LanguageModel, ModelMessage } from "ai";
 // left, so most turns start writing before the budget is spent.
 //
 // Claude (Reflective) is left exactly as it was. `toolChoice: "none"` works
-// there, and rewriting its history would cost it both its prompt cache and
+// there (convex/agents/answerNow.ts is what gets it to the API), and rewriting its history would cost it both its prompt cache and
 // its thinking, which Sonnet 5.5 checks against the conversation it came from
 // (see convex/agents/config.ts). An inserted message mid-turn is a risk to
 // that check too, so it gets no warning either.

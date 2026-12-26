@@ -9,6 +9,7 @@
  */
 
 import type * as account from "../account.js";
+import type * as agents_answerNow from "../agents/answerNow.js";
 import type * as agents_availability from "../agents/availability.js";
 import type * as agents_config from "../agents/config.js";
 import type * as agents_dhee from "../agents/dhee.js";
@@ -37,6 +38,7 @@ import type * as evals_variants from "../evals/variants.js";
 import type * as evals_voice from "../evals/voice.js";
 import type * as http from "../http.js";
 import type * as lib_backend from "../lib/backend.js";
+import type * as lib_books from "../lib/books.js";
 import type * as lib_corpusRecovery from "../lib/corpusRecovery.js";
 import type * as lib_corpusText from "../lib/corpusText.js";
 import type * as lib_crisis from "../lib/crisis.js";
@@ -66,6 +68,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  "agents/answerNow": typeof agents_answerNow;
   "agents/availability": typeof agents_availability;
   "agents/config": typeof agents_config;
   "agents/dhee": typeof agents_dhee;
@@ -94,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   "evals/voice": typeof evals_voice;
   http: typeof http;
   "lib/backend": typeof lib_backend;
+  "lib/books": typeof lib_books;
   "lib/corpusRecovery": typeof lib_corpusRecovery;
   "lib/corpusText": typeof lib_corpusText;
   "lib/crisis": typeof lib_crisis;

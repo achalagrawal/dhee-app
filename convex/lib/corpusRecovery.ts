@@ -126,6 +126,23 @@ export function phraseWords(phrase: string): string[] {
 export const LEXICON_PAGE_NOTE =
   "pageno is a page of Paribhasha Sanhita (परिभाषा संहिता), the darshan's book of definitions, not of any book in listBooks. Cite it as परिभाषा संहिता with this page, never as a page of another book, and don't pass it to readPage.";
 
+/** What the model is told about the passages a search by meaning returns. */
+export const EXCERPT_NOTE =
+  "Each text is an excerpt; its page says more before or after it. Never say what a whole page covers, or how it begins or ends, from an excerpt: open the page with readPage first.";
+
+/**
+ * Says that search results are excerpts. On 2026-12-27 all three models, asked
+ * for the main point of two pages, took excerpts of under half of each for the
+ * whole. It goes ahead of the results, because the app's own first lookups are
+ * cut to length from the end.
+ */
+export function markExcerpts(text: string): string {
+  const envelope = parseEnvelope(text);
+  if (!envelope?.results?.length) return text;
+  const { results, ...rest } = envelope;
+  return JSON.stringify({ ...rest, about_text: EXCERPT_NOTE, results });
+}
+
 /** Adds fields to an envelope and serialises it again. */
 export function annotate(
   envelope: Envelope,

@@ -622,9 +622,13 @@ export function replyOptionsFor(
  */
 export const LIGHT_REASONING = { effort: "low" } as const;
 
-/** Whether any step of a turn wrote text a person can read. */
-export function wroteAnything(steps: ReadonlyArray<{ text: string }>): boolean {
-  return steps.some((step) => step.text.trim().length > 0);
+/**
+ * Whether a turn ended with text a person can read. The last step decides: a
+ * turn that says "I'll look for every page" on its way into the lookups and
+ * then nothing has not answered, whatever its earlier steps wrote.
+ */
+export function wroteAnswer(steps: ReadonlyArray<{ text: string }>): boolean {
+  return (steps.at(-1)?.text ?? "").trim().length > 0;
 }
 
 /**
@@ -756,14 +760,14 @@ export const streamReply = internalAction({
         },
       );
       await result.consumeStream();
-      // Only a turn that finished normally and said nothing. A stream that
+      // Only a turn that finished normally and ended without an answer. A stream that
       // failed is already reported as failed, with its own retry, and a stop
       // throws out of `consumeStream` before this line.
       const steps = await Promise.resolve(result.steps).catch(() => null);
       const finish = await Promise.resolve(result.finishReason).catch(
         () => "error",
       );
-      if (steps && finish !== "error" && !wroteAnything(steps)) {
+      if (steps && finish !== "error" && !wroteAnswer(steps)) {
         await rescueEmptyReply(ctx, {
           threadId,
           userId,

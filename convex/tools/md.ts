@@ -141,13 +141,22 @@ export const CALL_BUDGET_SPENT =
   "Not run: this reply has used all its lookups. Answer now from what you have already found.";
 
 /**
+ * Added to the result of the last lookup a reply may make. Without it a model
+ * that spends its budget exactly is never told: the next step just finds its
+ * tools switched off. On 2026-12-27 Sonnet 5.5 then ended 2 of 12 such replies
+ * with nothing but the line it had opened with.
+ */
+export const LAST_LOOKUP_NOTE =
+  "[A note from the Dhee app: that was your last lookup for this reply. Write the full answer now from what you have found, and say plainly if part of what they asked is still unread.]";
+
+/**
  * The same tools, sharing one budget of calls for a single reply.
  *
  * The step budget limits rounds, but not how many calls a model packs into one
  * round: on the 2026-11-28 export one reply made 113 calls, 94 of them
  * lookups, and DeepSeek V4.1's median was 10. Past `max`, a call returns a note
- * to answer instead of running. Make a fresh set per reply — the count lives
- * in the closure.
+ * to answer instead of running, and the call that reaches it says it was the
+ * last. Make a fresh set per reply — the count lives in the closure.
  */
 export function withCallBudget<T extends Record<string, unknown>>(
   tools: T,
@@ -165,10 +174,15 @@ export function withCallBudget<T extends Record<string, unknown>>(
           ...t,
           // `this` carries the Convex ctx the agent binds to each tool (see
           // createTool's `getCtx(this)`), so it is passed straight through.
-          execute(this: unknown, ...args: unknown[]) {
+          async execute(this: unknown, ...args: unknown[]) {
             used += 1;
-            if (used > max) return Promise.resolve(CALL_BUDGET_SPENT);
-            return execute.apply(this, args);
+            // Read before waiting: calls in one round run side by side.
+            const nth = used;
+            if (nth > max) return CALL_BUDGET_SPENT;
+            const result = await execute.apply(this, args);
+            return nth === max
+              ? `${String(result)}\n\n${LAST_LOOKUP_NOTE}`
+              : result;
           },
         },
       ];

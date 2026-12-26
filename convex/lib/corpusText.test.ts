@@ -89,6 +89,13 @@ describe("snippetAround", () => {
     expect(snippet).toMatch(/ (बाद|का|पाठ)…$/);
   });
 
+  test("finds the phrase across punctuation, not the first of its words", () => {
+    const far = `जीवन है। ${"और बात ".repeat(120)}जीवन, विद्या का अर्थ।`;
+    expect(snippetAround(far, wordsOf("जीवन विद्या"))).toContain(
+      "जीवन, विद्या का अर्थ",
+    );
+  });
+
   test("a short page comes back whole", () => {
     expect(snippetAround("जीवन है।", wordsOf("जीवन"))).toBe("जीवन है।");
   });

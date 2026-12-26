@@ -72,10 +72,10 @@ describe("corpus — with the books loaded, the tools never leave Convex", () =>
     const out = JSON.parse(await t.action(internal.md.listBooks, {}));
     expect(out.count).toBe(2);
     expect(out.results[1]).toEqual({
-      id: 138,
+      id: "MVD",
       title: "पहली किताब",
       author_name: "लेखक",
-      total_pages: 4,
+      last_page: 3,
     });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -89,7 +89,9 @@ describe("corpus — with the books loaded, the tools never leave Convex", () =>
     );
     expect(out).toEqual({
       count: 3,
-      book_id: 138,
+      book_id: "MVD",
+      book_title: "पहली किताब",
+      last_page: 3,
       results: [
         { chapter_name: "प्रस्तावना", page_no: -1, is_front_matter: true },
         {
@@ -111,12 +113,16 @@ describe("corpus — with the books loaded, the tools never leave Convex", () =>
         await t.action(internal.md.getBookPage, { bookId: 138, pageNo }),
       );
     const front = await read(-1);
-    expect(front).toMatchObject({ has_next: true, has_previous: false });
+    expect(front).toMatchObject({ next_page: 1, previous_page: null });
     expect(front.results[0].is_front_matter).toBe(true);
     const last = await read(3);
-    expect(last).toMatchObject({ count: 1, has_next: false });
+    expect(last).toMatchObject({
+      count: 1,
+      next_page: null,
+      previous_page: 2,
+    });
     expect(last.results[0]).toMatchObject({
-      book_id: 138,
+      book_id: "MVD",
       page_no: 3,
       content: "पहचान और संबंध, दोनों।",
     });
@@ -131,21 +137,61 @@ describe("corpus — with the books loaded, the tools never leave Convex", () =>
         .error as string;
     // The last numbered page, not the count that includes front matter.
     expect(await error(138, 4)).toContain("pages 1–3");
-    expect(await error(138, 0)).toBe("Book 138 has no page 0.");
-    expect(await error(999, 1)).toContain("138 (पहली किताब)");
+    expect(await error(138, 0)).toBe(
+      "पहली किताब has pages 1–3, and front matter -1 to -1; there is no page 0.",
+    );
+    expect(await error(999, 1)).toContain("MVD (पहली किताब)");
     const toc = JSON.parse(
       await t.action(internal.md.getBookToc, { bookId: 999 }),
     );
     expect(toc.error).toContain("no book with id 999");
+  });
+
+  test("takes a book by its code or its number", async () => {
+    const t = initTest();
+    await load(t);
+    noNetwork();
+    for (const bookId of ["MVD", "mvd", "138", 138]) {
+      const out = JSON.parse(
+        await t.action(internal.md.getBookPage, { bookId, pageNo: 1 }),
+      );
+      expect(out.results[0].book_id).toBe("MVD");
+    }
+    for (const out of [
+      await t.action(internal.md.getBookPage, { bookId: "XYZ", pageNo: 1 }),
+      await t.action(internal.md.getBookToc, { bookId: "XYZ" }),
+      await t.action(internal.md.lexicalSearch, {
+        query: "सत्य",
+        bookIds: ["MVD", "XYZ"],
+      }),
+      await t.action(internal.md.semanticSearch, {
+        query: "सत्य",
+        bookIds: ["XYZ"],
+      }),
+    ]) {
+      expect(JSON.parse(out).error).toContain("no book with id XYZ");
+      expect(JSON.parse(out).error).toContain("VJ (दूसरी किताब)");
+    }
+  });
+
+  test("a book without a chapter list says so", async () => {
+    const t = initTest();
+    await load(t);
+    noNetwork();
+    const out = JSON.parse(
+      await t.action(internal.md.getBookToc, { bookId: "VJ" }),
+    );
+    expect(out).toMatchObject({ count: 0, book_title: "दूसरी किताब" });
+    expect(out.note).toContain("no table of contents");
   });
 });
 
 describe("corpus — exact search", () => {
   const search = async (
     t: Harness,
-    args: { query: string; page?: number; bookIds?: number[] },
+    args: { query: string; page?: number; bookIds?: Array<string | number> },
   ) => JSON.parse(await t.action(internal.md.lexicalSearch, args));
-  const where = (out: { results: { book_id: number; page_no: number }[] }) =>
+  const where = (out: { results: { book_id: string; page_no: number }[] }) =>
     out.results.map((r) => `${r.book_id}:${r.page_no}`).sort();
 
   test("finds the word itself, not its pieces", async () => {
@@ -153,7 +199,7 @@ describe("corpus — exact search", () => {
     await load(t);
     noNetwork();
     const out = await search(t, { query: "सत्य" });
-    expect(where(out)).toEqual(["138:-1", "138:1"]);
+    expect(where(out)).toEqual(["MVD:-1", "MVD:1"]);
     expect(out).toMatchObject({ total_matches: 2, has_more: false });
   });
 
@@ -162,18 +208,36 @@ describe("corpus — exact search", () => {
     await load(t);
     noNetwork();
     const out = await search(t, { query: "संबंध की पहचान" });
-    expect(where(out)).toEqual(["138:1", "142:1"]);
+    expect(where(out)).toEqual(["MVD:1", "VJ:1"]);
     const near = await search(t, { query: "संबंध पहचान" });
-    expect(where(near)).toEqual(["138:1", "138:3", "142:1"]);
+    expect(where(near)).toEqual(["MVD:1", "MVD:3", "VJ:1"]);
+  });
+
+  test("tells pages with the phrase from pages with only its words", async () => {
+    const t = initTest();
+    await load(t);
+    noNetwork();
+    const out = await search(t, { query: "पहचान यहाँ" });
+    expect(out).toMatchObject({ total_matches: 1, phrase_matches: 1 });
+    expect(out.results[0].near).toBeUndefined();
+    const loose = await search(t, { query: "संबंध पहचान" });
+    expect(loose).toMatchObject({ total_matches: 3, phrase_matches: 0 });
+    expect(loose.results.every((r: { near?: boolean }) => r.near)).toBe(true);
+    // One word can't be close to itself.
+    expect(await search(t, { query: "सत्य" })).not.toHaveProperty(
+      "phrase_matches",
+    );
   });
 
   test("stays inside the books asked for", async () => {
     const t = initTest();
     await load(t);
     noNetwork();
-    expect(where(await search(t, { query: "संबंध", bookIds: [142] }))).toEqual([
-      "142:1",
-    ]);
+    for (const bookIds of [["VJ"], [142]]) {
+      expect(where(await search(t, { query: "संबंध", bookIds }))).toEqual([
+        "VJ:1",
+      ]);
+    }
   });
 
   test("a page past the end is empty, and still says how many there are", async () => {
@@ -233,7 +297,8 @@ describe("corpus — over HTTP, for the MCP server", () => {
     });
     expect(await get(t, "/corpus/page?book_id=138&page_no=-1")).toMatchObject({
       status: 200,
-      body: { has_previous: false },
+      // Numbers here: the MCP server turns them into codes itself.
+      body: { previous_page: null, results: [{ book_id: 138 }] },
     });
     const q = encodeURIComponent("संबंध");
     expect(await get(t, `/corpus/search?q=${q}&book_ids=142`)).toMatchObject({

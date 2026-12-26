@@ -18,10 +18,15 @@ books rarely change, so Dhee keeps its own copy.
   Dhee's data. It searches 12 books by meaning; the old one searched 5.
 - Every call to it carries `X-Mcp-Private`, so its search log keeps no text from
   Dhee. The queries can be people's own words, incognito chats included.
-- Book ids and page numbers are the old server's, because the search by meaning
-  still cites them.
+- The tools call books by code (`MVD`, `SB`); `convex/lib/books.ts` has the list.
+  The tables and the search index keep the old server's numbers, which
+  `convex/md.ts` translates both ways. The tools still accept them, since older
+  chats carry them. Page numbers are the old server's too.
+- An id that names no book is an error listing the real ones, in searches too.
 - Exact search returns pages with the words in a row first, then pages with
-  them close together. Interchangeable spellings match (संबंध / सम्बन्ध).
+  them close together, marked `near`. `phrase_matches` counts the first kind.
+  Interchangeable spellings match (संबंध / सम्बन्ध).
+- A page gives `next_page` and `previous_page`, or null at the book's ends.
 - One search checks at most 1,000 pages. For a very common word the total is
   then a minimum, marked `total_is_minimum`.
 - A deployment with no copy loaded falls back to the MCP server.
@@ -40,7 +45,8 @@ books rarely change, so Dhee keeps its own copy.
 
 - `convex/corpusHttp.ts` serves the same envelopes read-only at `/corpus/books`,
   `/toc`, `/page` and `/search`, for the MCP server. Open, as the books are
-  public; it never calls the MCP server, so the two can't loop.
+  public; it never calls the MCP server, so the two can't loop. It takes and
+  gives books by number, which that server translates itself.
 
 ## Loading the books
 

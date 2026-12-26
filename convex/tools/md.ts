@@ -17,6 +17,11 @@ import { internal } from "../_generated/api";
 //
 // Every tool returns one JSON envelope: `{ count, ...metadata, results: [...] }`.
 
+// The schema a model sees asks for a code. A number is taken too: older chats
+// carry the numbers books went by before. (Not `z.preprocess`, which would
+// tell the model the id is optional.)
+const bookId = z.coerce.string();
+
 export const searchWisdom = createTool({
   description: `Search the grounding corpus for perspective on a question about living — meaning, relationships, purpose, suffering, values, work, decisions, desire, conflict, or change. Use this whenever someone brings a real question about their life, before you answer. Search using the person's own situation as the query, in plain words. Each result carries the book id and page it came from.`,
   inputSchema: z.object({
@@ -26,10 +31,10 @@ export const searchWisdom = createTool({
         "What the person is really grappling with, phrased as a plain-language question or description. English or Hindi both work.",
       ),
     bookIds: z
-      .array(z.number())
+      .array(bookId)
       .optional()
       .describe(
-        "Restrict the search to these book ids, from listBooks or an earlier result. Use when someone names a book they want you to look in.",
+        "Restrict the search to these book ids, such as MVD, from listBooks or an earlier result. Use when someone names a book they want you to look in.",
       ),
     page: z
       .number()
@@ -48,13 +53,13 @@ export const searchWisdom = createTool({
 });
 
 export const searchExactPhrase = createTool({
-  description: `Find passages containing an exact word or phrase, in Devanagari. Use only when you already know a specific term and want the passages that use it — for a person's open-ended life question, use searchWisdom instead. Search for one to three words, or a line copied exactly from a book; a bundle of keywords almost never occurs word for word. When nothing matches exactly, the result says so and gives the closest passages by meaning instead — don't present those as occurrences. Results say how many pages of hits there are, so you can ask for a later one. Some hits are front matter rather than a numbered page; those are marked and must not be cited as a page.`,
+  description: `Find passages containing an exact word or phrase, in Devanagari. Use only when you already know a specific term and want the passages that use it — for a person's open-ended life question, use searchWisdom instead. Search for one to three words, or a line copied exactly from a book; a bundle of keywords almost never occurs word for word. When nothing matches exactly, the result says so and gives the closest passages by meaning instead — don't present those as occurrences. Several words also match where they only occur close together: phrase_matches counts the pages with the exact phrase, total_matches adds the looser ones, and those are marked near; don't present them as the phrase either. Results say how many pages of hits there are, so you can ask for a later one. Some hits are front matter rather than a numbered page; those are marked and must not be cited as a page.`,
   inputSchema: z.object({
     query: z.string().describe("The exact word or phrase to find."),
     bookIds: z
-      .array(z.number())
+      .array(bookId)
       .optional()
-      .describe("Restrict the search to these book ids."),
+      .describe("Restrict the search to these book ids, such as MVD."),
     page: z
       .number()
       .optional()
@@ -95,9 +100,11 @@ export const lookupDefinition = createTool({
 });
 
 export const readPage = createTool({
-  description: `Read a full page from a source book, when a search result was promising but you need the surrounding context to get the idea right. Pass the book id and page number from listBooks, a table of contents, or a prior search result. The result also says whether there is a page before and after, so you can keep reading if the thought runs on.`,
+  description: `Read a full page from a source book, when a search result was promising but you need the surrounding context to get the idea right. Pass the book id and page number from listBooks, a table of contents, or a prior search result. The result gives next_page and previous_page, the page numbers to ask for if the thought runs on; null means the book ends there. Negative numbers are front matter.`,
   inputSchema: z.object({
-    bookId: z.number().describe("Book id from a search result."),
+    bookId: bookId.describe(
+      "The book's id, such as MVD, from a search result or listBooks.",
+    ),
     pageNo: z.number().describe("Page number from a search result."),
   }),
   execute: async (ctx: ToolCtx, { bookId, pageNo }): Promise<string> => {
@@ -109,7 +116,7 @@ export const readPage = createTool({
 // needs an id, and nothing else produces one except a lucky search hit.
 export const listBooks = createTool({
   description:
-    "List every book in the corpus with its id, title, author and page count. Use this to find the book id for a book someone names, since titles are in Devanagari and they may write the name in Roman script. Also use it when someone asks what is in the corpus.",
+    "List every book in the corpus with its id (a short code, such as MVD for मानव व्यवहार दर्शन), title, author and last page. Use this to find the book id for a book someone names, since titles are in Devanagari and they may write the name in Roman script. Also use it when someone asks what is in the corpus.",
   inputSchema: z.object({}),
   execute: async (ctx: ToolCtx): Promise<string> => {
     return await ctx.runAction(internal.md.listBooks, {});
@@ -120,7 +127,9 @@ export const readBookToc = createTool({
   description:
     "Read a book's table of contents, so you can find which page covers a topic before reading it. Pass a book id from listBooks or a search result. Entries marked as front matter have no citable page number.",
   inputSchema: z.object({
-    bookId: z.number().describe("Book id from listBooks or a search result."),
+    bookId: bookId.describe(
+      "The book's id, such as MVD, from listBooks or a search result.",
+    ),
   }),
   execute: async (ctx: ToolCtx, { bookId }): Promise<string> => {
     return await ctx.runAction(internal.md.getBookToc, { bookId });

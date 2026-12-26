@@ -90,6 +90,7 @@ describe("md — exact search recovers in the same call", () => {
       "semantic_search",
     ]);
     expect(out.exact_matches).toBe(0);
+    expect(out.results[0].book_id).toBe("MKD");
     expect(out.note).toContain("closest passages by meaning");
     expect(out.note).toContain("one to three words");
   });
@@ -114,6 +115,10 @@ describe("md — exact search recovers in the same call", () => {
 describe("md — book_ids wire format", () => {
   test("joins ids into the comma-separated string the server expects", () => {
     expect(bookIdParam([142, 110])).toEqual({ book_ids: "142,110" });
+  });
+
+  test("sends codes as they are, which the server takes too", () => {
+    expect(bookIdParam(["VJ", 110])).toEqual({ book_ids: "VJ,110" });
   });
 
   test("sends a single id without a trailing comma", () => {

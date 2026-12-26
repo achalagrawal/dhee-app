@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type ActionCtx, internalAction } from "./_generated/server";
+import { type BookId, bookNumber, withBookCodes } from "./lib/books";
 import {
   type Book,
   LEXICON_PAGE_NOTE,
@@ -41,13 +42,17 @@ import { capPassages } from "./lib/passages";
 // because an empty answer costs the model a whole extra round to find out.
 // See convex/lib/corpusRecovery.ts.
 
+// Books come in and go out by code (convex/lib/books.ts), and are numbers only
+// between here and the tables.
+const bookIdValue = v.union(v.string(), v.number());
+
 /**
- * The server takes `book_ids` as a comma-separated string, not a JSON array —
- * passing an array is rejected with `-32602 Invalid arguments`. The tool layer
- * and these actions use `number[]` because that is what the model and the type
- * system want; the conversion belongs here, at the wire boundary.
+ * The server takes `book_ids` as a comma-separated string. The tool layer and
+ * these actions use an array because that is what the model and the type
+ * system want; the conversion belongs here, at the wire boundary. It takes
+ * codes and numbers alike, and refuses an id that names no book.
  */
-export function bookIdParam(bookIds: number[] | undefined) {
+export function bookIdParam(bookIds: BookId[] | undefined) {
   return bookIds === undefined || bookIds.length === 0
     ? {}
     : { book_ids: bookIds.join(",") };
@@ -62,22 +67,24 @@ export async function semanticSearchText({
   query: string;
   topK?: number;
   page?: number;
-  bookIds?: number[];
+  bookIds?: BookId[];
 }): Promise<string> {
   // Breadth stays; depth is capped. Six distinct sources is what makes a
   // search worth running, so the count is untouched — `capPassages` shortens
   // each passage instead, which is the half `readPage` can restore on demand.
-  return capPassages(
-    await callMcpTool("semantic_search", {
-      query,
-      // Six distinct sources. This was briefly raised to compensate for the
-      // server spending slots on repeats of one page; that defect is fixed at
-      // the source, so six again means six.
-      topK: topK ?? 6,
-      rerank: true,
-      ...(page === undefined ? {} : { page }),
-      ...bookIdParam(bookIds),
-    }),
+  return withBookCodes(
+    capPassages(
+      await callMcpTool("semantic_search", {
+        query,
+        // Six distinct sources. This was briefly raised to compensate for the
+        // server spending slots on repeats of one page; that defect is fixed at
+        // the source, so six again means six.
+        topK: topK ?? 6,
+        rerank: true,
+        ...(page === undefined ? {} : { page }),
+        ...bookIdParam(bookIds),
+      }),
+    ),
   );
 }
 
@@ -86,10 +93,14 @@ export const semanticSearch = internalAction({
     query: v.string(),
     topK: v.optional(v.number()),
     page: v.optional(v.number()),
-    bookIds: v.optional(v.array(v.number())),
+    bookIds: v.optional(v.array(bookIdValue)),
   },
   returns: v.string(),
-  handler: async (_ctx, args) => await semanticSearchText(args),
+  handler: async (ctx, args): Promise<string> => {
+    // The server refuses these too, but names its own tools in saying so.
+    const error = await unknownBook(ctx, args.bookIds ?? []);
+    return error ? JSON.stringify({ error }) : await semanticSearchText(args);
+  },
 });
 
 /** Only what reading the copy needs, so any action can pass its own ctx. */
@@ -104,23 +115,28 @@ export async function lexicalSearchText(
   }: {
     query: string;
     page?: number;
-    bookIds?: number[];
+    bookIds?: BookId[];
   },
 ): Promise<string> {
+  // Searching on without the book would answer a different question.
+  const error = await unknownBook(ctx, bookIds ?? []);
+  if (error) return JSON.stringify({ error });
   const own = await ctx.runQuery(internal.corpus.exactSearch, {
     query,
     page,
-    bookIds,
+    bookIds: bookIds?.map(bookNumber).filter((book) => book !== null),
   });
-  if (own !== null) return own;
+  if (own !== null) return withBookCodes(own);
   // Same treatment as the semantic search: this returns passages too, and its
   // long tail is the wider of the two.
-  return capPassages(
-    await callMcpTool("lexical_search_books", {
-      query,
-      page: page ?? 1,
-      ...bookIdParam(bookIds),
-    }),
+  return withBookCodes(
+    capPassages(
+      await callMcpTool("lexical_search_books", {
+        query,
+        page: page ?? 1,
+        ...bookIdParam(bookIds),
+      }),
+    ),
   );
 }
 
@@ -130,7 +146,7 @@ export async function exactPhraseOrClosest(
   args: {
     query: string;
     page?: number;
-    bookIds?: number[];
+    bookIds?: BookId[];
   },
 ): Promise<string> {
   const exact = await lexicalSearchText(ctx, args);
@@ -160,7 +176,7 @@ export const lexicalSearch = internalAction({
   args: {
     query: v.string(),
     page: v.optional(v.number()),
-    bookIds: v.optional(v.array(v.number())),
+    bookIds: v.optional(v.array(bookIdValue)),
   },
   returns: v.string(),
   handler: async (ctx, args): Promise<string> =>
@@ -250,47 +266,95 @@ export const lookupParibhasha = internalAction({
     await lookupWithRecovery(word, exactOnly),
 });
 
+async function listBooksText(ctx: CorpusCtx): Promise<string> {
+  const own = await ctx.runQuery(internal.corpus.books, {});
+  return withBookCodes(own ?? (await callMcpTool("list_books", {})));
+}
+
+/**
+ * Says which books exist when one of the ids names none of them; otherwise
+ * null. A number is let through when the list can't be had, which proves
+ * nothing about it.
+ */
+async function unknownBook(
+  ctx: CorpusCtx,
+  bookIds: BookId[],
+): Promise<string | null> {
+  if (bookIds.length === 0) return null;
+  let books: Book[] = [];
+  try {
+    const list = parseEnvelope(await listBooksText(ctx));
+    books = (list?.results ?? []) as Book[];
+  } catch {
+    // Judge the ids without it.
+  }
+  for (const id of bookIds) {
+    const error = explainPageError(books, id);
+    if (error) return error;
+    if (bookNumber(id) === null) {
+      return `There is no book with id ${id}. Book ids come from listBooks or a search result.`;
+    }
+  }
+  return null;
+}
+
+/** Asks one book for something, by its code or its number. */
+async function askBook(
+  ctx: CorpusCtx,
+  bookId: BookId,
+  ask: (book: number) => Promise<string>,
+): Promise<string> {
+  const book = bookNumber(bookId);
+  return book === null
+    ? JSON.stringify({ error: await unknownBook(ctx, [bookId]) })
+    : withBookCodes(await ask(book));
+}
+
 export const listBooks = internalAction({
   args: {},
   returns: v.string(),
-  handler: async (ctx): Promise<string> => {
-    const own = await ctx.runQuery(internal.corpus.books, {});
-    return own ?? (await callMcpTool("list_books", {}));
-  },
+  handler: async (ctx): Promise<string> => await listBooksText(ctx),
 });
 
+/** Two of the books have no chapter list; an empty one looks like a failure. */
+const NO_TOC =
+  "This book has no table of contents. Find a topic with searchExactPhrase, or read on from page 1 with readPage.";
+
 export const getBookToc = internalAction({
-  args: { bookId: v.number() },
+  args: { bookId: bookIdValue },
   returns: v.string(),
   handler: async (ctx, { bookId }): Promise<string> => {
-    const own = await ctx.runQuery(internal.corpus.toc, { bookId });
-    return own ?? (await callMcpTool("get_book_toc", { book_id: bookId }));
+    const toc = await askBook(
+      ctx,
+      bookId,
+      async (book) =>
+        (await ctx.runQuery(internal.corpus.toc, { bookId: book })) ??
+        (await callMcpTool("get_book_toc", { book_id: book })),
+    );
+    const envelope = parseEnvelope(toc);
+    return envelope && isEmpty(envelope)
+      ? annotate(envelope, { note: NO_TOC })
+      : toc;
   },
 });
 
 export const getBookPage = internalAction({
   args: {
-    bookId: v.number(),
+    bookId: bookIdValue,
     pageNo: v.number(),
   },
   returns: v.string(),
-  handler: async (ctx, { bookId, pageNo }): Promise<string> => {
-    const own = await ctx.runQuery(internal.corpus.page, { bookId, pageNo });
-    if (own !== null) return own;
-    const page = await callMcpTool("get_book_page", {
-      book_id: bookId,
-      page_no: pageNo,
-    });
-    // The happy path costs nothing extra. Only a failed read fetches the book
-    // list, to say which ids or pages do exist instead of a bare 404.
-    if (!parseEnvelope(page)?.error) return page;
-    try {
-      const books = (parseEnvelope(await callMcpTool("list_books", {}))
-        ?.results ?? []) as Book[];
-      const explained = explainPageError(books, bookId, pageNo);
-      return explained ? JSON.stringify({ error: explained }) : page;
-    } catch {
-      return page;
-    }
-  },
+  handler: async (ctx, { bookId, pageNo }): Promise<string> =>
+    // Both the copy and the server say which books or pages do exist when
+    // this one doesn't, so a failed read needs nothing added.
+    await askBook(
+      ctx,
+      bookId,
+      async (book) =>
+        (await ctx.runQuery(internal.corpus.page, { bookId: book, pageNo })) ??
+        (await callMcpTool("get_book_page", {
+          book_id: book,
+          page_no: pageNo,
+        })),
+    ),
 });

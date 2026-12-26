@@ -1,5 +1,6 @@
+import { asSchema } from "ai";
 import { describe, expect, test } from "vitest";
-import { CALL_BUDGET_SPENT, withCallBudget } from "./md";
+import { CALL_BUDGET_SPENT, mdTools, withCallBudget } from "./md";
 
 describe("withCallBudget", () => {
   const fakeTools = () => {
@@ -36,5 +37,27 @@ describe("withCallBudget", () => {
     await first.a.execute({});
     const second = withCallBudget(tools, 1);
     expect(await second.a.execute({})).toBe("ran {}");
+  });
+});
+
+describe("book ids", () => {
+  test("a model is asked for a string, and a number is taken as one", async () => {
+    const page = asSchema(mdTools.readPage.inputSchema);
+    expect(await page.jsonSchema).toMatchObject({
+      properties: { bookId: { type: "string" }, pageNo: { type: "number" } },
+      required: ["bookId", "pageNo"],
+    });
+    const search = asSchema(mdTools.searchWisdom.inputSchema);
+    expect(await search.jsonSchema).toMatchObject({
+      properties: { bookIds: { type: "array", items: { type: "string" } } },
+      required: ["query"],
+    });
+    expect(await page.validate!({ bookId: 138, pageNo: 1 })).toEqual({
+      success: true,
+      value: { bookId: "138", pageNo: 1 },
+    });
+    expect(await page.validate!({ pageNo: 1 })).toMatchObject({
+      success: false,
+    });
   });
 });

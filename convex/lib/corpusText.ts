@@ -173,15 +173,24 @@ function plainPositions(text: string, token: string): number[] {
 const BEFORE = 150;
 const AFTER = 300;
 
-/** The part of a page around a match, cut between words. */
+// What `wordsOf` drops between two words: spaces, commas, dandas, hyphens.
+const BETWEEN = "[^\\u0900-\\u0963\\u0966-\\u096f\\u0971-\\u097fa-z0-9]+";
+
+/**
+ * The part of a page around a match, cut between words. `words` come from
+ * `wordsOf`, so they hold nothing a regular expression would read as a sign.
+ */
 export function snippetAround(content: string, words: string[]): string {
   const folded = fold(content);
-  let hit = folded.text.indexOf(words.join(" "));
-  if (hit === -1) {
-    hit = together(folded.text, words, NEAR_TEXT, plainPositions);
+  let hit =
+    words.length === 0
+      ? -1
+      : folded.text.search(new RegExp(words.join(BETWEEN), "u"));
+  // Encoded and plain distances differ slightly, so look a little wider before
+  // falling back to the first word rather than the page top.
+  for (const within of [NEAR_TEXT, NEAR_TEXT * 2]) {
+    if (hit === -1) hit = together(folded.text, words, within, plainPositions);
   }
-  // Encoded and plain distances differ slightly, so a match at the very edge
-  // can be missed here: fall back to the first word rather than the page top.
   if (hit === -1) hit = folded.text.indexOf(words[0] ?? "");
   const centre = hit === -1 ? 0 : (folded.at[hit] ?? 0);
 

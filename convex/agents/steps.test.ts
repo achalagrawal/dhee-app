@@ -68,7 +68,7 @@ const openrouterModel = {
 } as unknown as LanguageModel;
 const claude = {
   provider: "anthropic.messages",
-  modelId: "anthropic/claude-sonnet-5-5",
+  modelId: "anthropic/claude-sonnet-5-6",
 } as unknown as LanguageModel;
 
 function hasToolParts(messages: ModelMessage[]): boolean {
@@ -241,5 +241,5 @@ test("answerOnlyMessages ends on the note to answer now", () => {
 test("isAnthropicModel reads the provider, not the slug", () => {
   expect(isAnthropicModel(claude)).toBe(true);
   expect(isAnthropicModel(openrouterModel)).toBe(false);
-  expect(isAnthropicModel("anthropic/claude-sonnet-5-5")).toBe(false);
+  expect(isAnthropicModel("anthropic/claude-sonnet-5-6")).toBe(false);
 });

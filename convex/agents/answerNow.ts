@@ -5,10 +5,11 @@ import type { LanguageModelMiddleware } from "ai";
 // The step guard (convex/agents/steps.ts) ends a reply's lookups with
 // `toolChoice: "none"`. The Anthropic API has that setting, but
 // @ai-sdk/anthropic doesn't send it: it leaves out the tools instead. Sonnet
-// 5.5 checks the thinking it is sent back against the request it came from,
-// tools included, so the step was refused ("Invalid `signature` in `thinking`
-// block"), and `withFallback` quietly gave the person Quick's answer. On
-// 2026-12-27 that was every Reflective reply that used up its lookups.
+// 5.5 and later check the thinking they are sent back against the request it
+// came from, tools included, so the step was refused ("Invalid `signature` in
+// `thinking` block"), and `withFallback` quietly gave the person Quick's
+// answer. On 2026-12-27 that was every Reflective reply that used up its
+// lookups.
 //
 // So the middleware lets the tools through and marks the request, and the
 // fetch swaps the mark for `tool_choice: none`. Anthropic's docs ask for

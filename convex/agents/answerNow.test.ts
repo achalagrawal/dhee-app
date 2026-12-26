@@ -33,7 +33,7 @@ async function send(options: Partial<LanguageModelV3CallOptions>) {
         id: "msg_1",
         type: "message",
         role: "assistant",
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         content: [{ type: "text", text: "ok" }],
         stop_reason: "end_turn",
         stop_sequence: null,

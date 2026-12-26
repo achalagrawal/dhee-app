@@ -10,7 +10,7 @@ import {
   LIGHT_REASONING,
   replyOptionsFor,
   rescueContext,
-  wroteAnything,
+  wroteAnswer,
 } from "./chat";
 import { DEFAULT_MODEL_TIER } from "./agents/models";
 import { REPLY_STEPS, STUDY_STEPS, answerOnFinalStep } from "./agents/dhee";
@@ -1217,16 +1217,22 @@ test("a title is written from the opening exchange, without tool traffic", () =>
 });
 
 describe("chat — empty replies are rescued", () => {
-  test("a turn counts as answered if any step wrote text", () => {
-    expect(wroteAnything([{ text: "" }, { text: "Here is the answer." }])).toBe(
+  test("a turn counts as answered if its last step wrote text", () => {
+    expect(wroteAnswer([{ text: "" }, { text: "Here is the answer." }])).toBe(
       true,
     );
   });
 
+  test("an opening line and then nothing is not an answer", () => {
+    expect(
+      wroteAnswer([{ text: "I'll find every page first." }, { text: "" }]),
+    ).toBe(false);
+  });
+
   test("a turn of only tool calls, or only whitespace, is empty", () => {
     // What DeepSeek's broken turns looked like once the markup was stripped.
-    expect(wroteAnything([{ text: "" }, { text: "\n\n  " }])).toBe(false);
-    expect(wroteAnything([])).toBe(false);
+    expect(wroteAnswer([{ text: "" }, { text: "\n\n  " }])).toBe(false);
+    expect(wroteAnswer([])).toBe(false);
   });
 
   test("the rescue is written from this turn's lookups, not earlier turns' tool traffic", () => {

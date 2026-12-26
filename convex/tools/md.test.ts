@@ -1,6 +1,11 @@
 import { asSchema } from "ai";
 import { describe, expect, test } from "vitest";
-import { CALL_BUDGET_SPENT, mdTools, withCallBudget } from "./md";
+import {
+  CALL_BUDGET_SPENT,
+  LAST_LOOKUP_NOTE,
+  mdTools,
+  withCallBudget,
+} from "./md";
 
 describe("withCallBudget", () => {
   const fakeTools = () => {
@@ -19,7 +24,9 @@ describe("withCallBudget", () => {
     const { tools, seen } = fakeTools();
     const budgeted = withCallBudget(tools, 2);
     expect(await budgeted.a.execute({ q: 1 })).toBe('ran {"q":1}');
-    expect(await budgeted.b.execute({ q: 2 })).toBe('ran {"q":2}');
+    expect(await budgeted.b.execute({ q: 2 })).toBe(
+      `ran {"q":2}\n\n${LAST_LOOKUP_NOTE}`,
+    );
     expect(await budgeted.a.execute({ q: 3 })).toBe(CALL_BUDGET_SPENT);
     expect(seen).toHaveLength(2);
   });
@@ -36,7 +43,20 @@ describe("withCallBudget", () => {
     const first = withCallBudget(tools, 1);
     await first.a.execute({});
     const second = withCallBudget(tools, 1);
-    expect(await second.a.execute({})).toBe("ran {}");
+    expect(await second.a.execute({})).toContain("ran {}");
+  });
+
+  test("only one call in a round is told it was the last", async () => {
+    const { tools } = fakeTools();
+    const budgeted = withCallBudget(tools, 2);
+    const round = await Promise.all(
+      [1, 2, 3].map((q) => budgeted.a.execute({ q })),
+    );
+    expect(round.map((r) => String(r).includes(LAST_LOOKUP_NOTE))).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 });
 

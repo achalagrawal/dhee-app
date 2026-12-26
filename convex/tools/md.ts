@@ -23,7 +23,7 @@ import { internal } from "../_generated/api";
 const bookId = z.coerce.string();
 
 export const searchWisdom = createTool({
-  description: `Search the grounding corpus for perspective on a question about living — meaning, relationships, purpose, suffering, values, work, decisions, desire, conflict, or change. Use this whenever someone brings a real question about their life, before you answer. Search using the person's own situation as the query, in plain words. Each result carries the book id and page it came from.`,
+  description: `Search the grounding corpus for perspective on a question about living — meaning, relationships, purpose, suffering, values, work, decisions, desire, conflict, or change. Use this whenever someone brings a real question about their life, before you answer. Search using the person's own situation as the query, in plain words. Each result carries the book id and page it came from, and is an excerpt of that page, not all of it: when someone asks about a particular page, use readPage.`,
   inputSchema: z.object({
     query: z
       .string()

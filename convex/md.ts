@@ -8,6 +8,7 @@ import {
   annotate,
   explainPageError,
   isEmpty,
+  markExcerpts,
   parseEnvelope,
   phraseWords,
   spellingVariants,
@@ -72,7 +73,7 @@ export async function semanticSearchText({
   // Breadth stays; depth is capped. Six distinct sources is what makes a
   // search worth running, so the count is untouched — `capPassages` shortens
   // each passage instead, which is the half `readPage` can restore on demand.
-  return withBookCodes(
+  const found = withBookCodes(
     capPassages(
       await callMcpTool("semantic_search", {
         query,
@@ -86,6 +87,7 @@ export async function semanticSearchText({
       }),
     ),
   );
+  return markExcerpts(found);
 }
 
 export const semanticSearch = internalAction({

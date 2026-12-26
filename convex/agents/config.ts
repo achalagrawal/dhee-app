@@ -11,6 +11,7 @@ import {
   type AnsweringTier,
 } from "./models";
 import { availableModelTiers } from "./availability";
+import { answerNowFetch, keepToolsWhenAnswering } from "./answerNow";
 import { withFallback } from "./fallback";
 import { stripSpecialTokens } from "./specialTokens";
 import {
@@ -47,7 +48,7 @@ const openrouter = createOpenRouter({
 // Pinned to @ai-sdk/anthropic 3.0.103 exactly: it is the build made against the
 // @ai-sdk/provider 3.0.14 and provider-utils 4.0.40 that package.json's
 // overrides hold everything to.
-const anthropic = createAnthropic();
+const anthropic = createAnthropic({ fetch: answerNowFetch() });
 
 /** The Anthropic API's model id for an `anthropic/…` slug. */
 export function anthropicModelId(slug: string): string {
@@ -180,7 +181,11 @@ export const reasoningMiddlewareForTest = dropEarlierTurnsReasoning;
 function claudeModel(slug: string) {
   return wrapLanguageModel({
     model: anthropic(anthropicModelId(slug)),
-    middleware: [anthropicCacheBreakpoint, dropEarlierTurnsReasoning],
+    middleware: [
+      anthropicCacheBreakpoint,
+      dropEarlierTurnsReasoning,
+      keepToolsWhenAnswering,
+    ],
     modelId: slug,
   });
 }

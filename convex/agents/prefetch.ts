@@ -201,7 +201,7 @@ export function prefetchNote(
     .join("\n\n");
   return {
     role: "user",
-    content: `[A note from the Dhee app, not from the person — do not mention it in your reply.] Before you started, the app ran these lookups for this message. Treat them exactly as results of your own tool calls: you may quote and cite what is here. If they are enough to answer well, answer now without searching again. If one specific thing is missing, look up only that — and make all the lookups you still need at once, in one round.\n\n${body}`,
+    content: `[A note from the Dhee app, not from the person — do not mention it in your reply.] Before you started, the app ran these lookups for this message. Treat them exactly as results of your own tool calls: you may quote and cite what is here. If they are enough to answer well, answer now without searching again. Book passages here are excerpts, so if the person asked about a particular page, open it with readPage before you say what it says. If one specific thing is missing, look up only that — and make all the lookups you still need at once, in one round.\n\n${body}`,
   };
 }
 

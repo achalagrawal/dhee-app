@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ActionCtx } from "./_generated/server";
-import { bookIdParam, exactPhraseOrClosest, lookupWithRecovery } from "./md";
+import {
+  bookIdParam,
+  exactPhraseOrClosest,
+  lookupWithRecovery,
+  semanticSearchText,
+} from "./md";
 
 /** Answers MCP tool calls from a table, SSE-framed like the real server. */
 function stubMcp(
@@ -111,6 +116,33 @@ describe("md — exact search recovers in the same call", () => {
 // array is rejected with `-32602 Invalid arguments` at call time — a failure
 // no amount of type-checking catches, because the wire format isn't in the
 // type system. Pinning the conversion here is the cheap way to keep it.
+
+describe("md — search by meaning", () => {
+  test("says its passages are excerpts, ahead of them", async () => {
+    stubMcp(() => ({
+      count: 1,
+      results: [{ book_id: 139, page_no: 2, text: "…" }],
+    }));
+    const text = await semanticSearchText({ query: "कर्म" });
+    const out = JSON.parse(text);
+    expect(out.about_text).toContain("open the page with readPage");
+    expect(text.indexOf("about_text")).toBeLessThan(text.indexOf("results"));
+    expect(out.results[0].book_id).toBe("MKD");
+  });
+
+  test("an empty answer or an error is left as it was", async () => {
+    stubMcp(() => ({ count: 0, results: [], not_searched: "…" }));
+    expect(JSON.parse(await semanticSearchText({ query: "x" }))).toEqual({
+      count: 0,
+      results: [],
+      not_searched: "…",
+    });
+    stubMcp(() => ({ error: "down" }));
+    expect(JSON.parse(await semanticSearchText({ query: "x" }))).toEqual({
+      error: "down",
+    });
+  });
+});
 
 describe("md — book_ids wire format", () => {
   test("joins ids into the comma-separated string the server expects", () => {

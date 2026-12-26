@@ -74,7 +74,7 @@ export type UsageRecord = {
 
 /**
  * Anthropic's list prices, in dollars per million tokens, for the Claude
- * models the app calls directly. Checked 2026-11-28.
+ * models the app calls directly. Checked 2026-12-27.
  *
  * Only for `estimatedCostUsd`, never `costUsd`. Anthropic's API reports no
  * cost, so since Reflective moved there on 2026-11-24 its rows carried tokens
@@ -92,6 +92,12 @@ export const CLAUDE_PRICES: Record<
   string,
   { input: number; cacheWrite: number; cacheRead: number; output: number }
 > = {
+  "anthropic/claude-sonnet-5-6": {
+    input: 2,
+    cacheWrite: 2.5,
+    cacheRead: 0.1,
+    output: 10,
+  },
   "anthropic/claude-sonnet-5-5": {
     input: 2,
     cacheWrite: 2.5,

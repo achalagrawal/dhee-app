@@ -86,15 +86,21 @@ export const MODEL_SLUGS: Record<AnsweringTier, string> = {
   // accepted as a model id (checked 2026-11-24). If OpenRouter starts
   // accepting it, pin it, for the reason given above for DeepSeek.
   thoughtful: "moonshotai/kimi-k3.1-pro",
-  // Sonnet 5.5, moved from Sonnet 5 on 2026-11-24 at Achal's call. PR #164's
-  // eval had 5.5 at 17/54 against 5's 35/54, nearly all of it the brevity
-  // rule, so expect longer replies here until the prompt is tuned for it. The
-  // id after `anthropic/` is Anthropic's (`claude-sonnet-5-5`), not
-  // OpenRouter's (`claude-sonnet-5.5`), since this tier calls Anthropic
-  // directly. Sonnet 5.5 rejects forced `tool_choice` (`any`, `tool`); the
-  // final-step guard sends `none`, which it accepts. It also checks replayed
-  // thinking against the conversation, which convex/agents/config.ts handles.
-  reflective: "anthropic/claude-sonnet-5-5",
+  // Sonnet 5.6, moved from 5.5 on 2026-12-27 at Achal's call: same price, newer
+  // model. In that day's eval (36 cases, once each, no judge) 22 passed every
+  // check against 5.5's 20, with shorter replies (median 222 words on the
+  // suite, against 272) in less time (7.9 s against 10.7 s). Most of what still
+  // fails is the brevity rule. Part of the speed is its default effort,
+  // `medium` where 5.5's is `high`; that default is what the eval measured, so
+  // no effort is set here.
+  //
+  // The id after `anthropic/` is Anthropic's (`claude-sonnet-5-6`), not
+  // OpenRouter's, since this tier calls Anthropic directly. It rejects forced
+  // `tool_choice` (`any`, `tool`); the final-step guard sends `none`, which it
+  // accepts. It also refuses thinking from a conversation that has changed
+  // since, on every account, which convex/agents/config.ts and answerNow.ts
+  // handle.
+  reflective: "anthropic/claude-sonnet-5-6",
 };
 
 /**

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { MODEL_SLUGS } from "./agents/models";
 import { BACKGROUND_MODEL, CHAT_MODEL } from "./config";
 import {
   CLAUDE_PRICES,
@@ -55,7 +56,7 @@ describe("answeringModel", () => {
 });
 
 describe("answeringModel — Claude answering for an open-weight tier", () => {
-  const claude = "anthropic/claude-sonnet-5-5";
+  const claude = "anthropic/claude-sonnet-5-6";
 
   test("books a Quick call Claude answered to Claude", () => {
     // OpenRouter failed and the Claude fallback answered: the ledger must not
@@ -85,7 +86,15 @@ describe("answeringModel — Claude answering for an open-weight tier", () => {
 });
 
 describe("estimateClaudeCostUsd", () => {
-  const model = "anthropic/claude-sonnet-5-5";
+  const model = "anthropic/claude-sonnet-5-6";
+
+  test("every Claude model the app uses has a price", () => {
+    const claude = Object.values(MODEL_SLUGS).filter((slug) =>
+      slug.startsWith("anthropic/"),
+    );
+    expect(claude).not.toEqual([]);
+    for (const slug of claude) expect(CLAUDE_PRICES).toHaveProperty([slug]);
+  });
 
   test("prices fresh input, cache writes, cache reads and output separately", () => {
     // 1,000 fresh + 2,000 written + 10,000 read = 13,000 prompt tokens, as

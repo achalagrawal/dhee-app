@@ -57,11 +57,11 @@ not IAM API credentials.** An SES SMTP password is derived one-way from an IAM
 secret key and cannot sign SigV4, so you need to mint a fresh IAM key rather
 than reuse what SMTP was using.
 
-One type-level wart: `@better-auth/expo`'s client plugin is cast to
-`BetterAuthClientPlugin` in `src/lib/auth-client.ts`. Both packages are 1.6.25
-and the runtime shapes match, but their better-fetch generics don't line up;
-without the cast the plugin array degrades and `authClient` silently loses
-`emailOtp`.
+Keep `better-auth`, `@better-auth/expo` and `@convex-dev/better-auth` moving
+together. `@convex-dev/better-auth` pins a narrow `better-auth` range (0.12 wants
+1.6, 0.13 wants 1.7.25 or later), and a `better-auth` minor on its own breaks
+the Convex bundle at deploy time. `@convex-dev/better-auth` 0.13 also pulls a
+`convex-helpers` that needs `convex` 1.49 or later.
 
 ## Adding it to a Home Screen
 
